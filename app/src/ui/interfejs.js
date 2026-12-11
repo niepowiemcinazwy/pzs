@@ -5,7 +5,7 @@ import { portret } from '../engine2d/postacie.js'
 import { POKOJE } from '../engine2d/plan.js'
 import * as dzwiek from './dzwiek.js'
 import { Czat } from './czat.js'
-import { OknoZlecenia, OknoSpotkania, Paleta } from './okna.js'
+import { OknoZlecenia, OknoSpotkania, OknoPulpitu, Paleta } from './okna.js'
 import { Prezentacja } from './prezentacja.js'
 import { Wykres } from './wykres.js'
 import { ikona } from './ikony.js'
@@ -32,6 +32,7 @@ export class Interfejs {
     this.zlecenie = new OknoZlecenia(this)
     this.spotkanieOkno = new OknoSpotkania(this)
     this.paleta = new Paleta(this)
+    this.oknoPulpitu = new OknoPulpitu(this)
     this.prezentacja = new Prezentacja(this)
 
     this._sterowanie()
@@ -82,7 +83,7 @@ export class Interfejs {
         h('button.gp-ikona', { title: 'Czat', onclick: () => this.czat.przelacz() }, ikona('czat'), this.licznikCzatu),
         this.przyciskDzwieku,
         h('button.gp-ikona', { title: 'Tryb prezentacji (F10)', onclick: () => this.prezentacja.przelacz() }, ikona('ekran')),
-        h('div.gp-uzytkownik', { onclick: () => this.wybierzOsobe(u.id) }, this.avatar(u.id, 34), h('div', {}, h('div.gp-u-imie', {}, `${u.imie} ${u.nazwisko}`), h('div.gp-u-rola', {}, 'Lider / Product Owner'))),
+        h('div.gp-uzytkownik', { onclick: () => this.wybierzOsobe(u.id) }, this.avatar(u.id, 34), h('div', {}, h('div.gp-u-imie', {}, `${u.imie} ${u.nazwisko}`), h('div.gp-u-rola', {}, api.trybSerwera() ? u.rola : 'Tryb demo · ' + u.rola))),
       ),
     )
     this.listaPowiadomien = h('div.lista-pow')
@@ -230,6 +231,7 @@ export class Interfejs {
     const prosba = api.prosbaPulpit(id)
     const pokoj = POKOJE.find((r) => r.id === p.pokoj)
     const tryb = { biuro: 'W biurze', zdalnie: 'Pracuje zdalnie', nieobecny: 'Nieobecny' }[p.tryb]
+    const ja = id === api.mojeId()
 
     const ileWg = (s) => zadania.filter((z) => z.status === s).length
     const t = this.panelTresc
@@ -248,7 +250,7 @@ export class Interfejs {
         h('div.po-st-wiersz', {}, h('span.kropka', { style: { background: st.kolor } }), h('b', {}, st.nazwa), h('span.szary', {}, ` · ${tryb}`)),
         h('div.po-st-siatka', {},
           h('div', {}, h('small', {}, 'W aplikacji firmowej'), h('span', { klasa: p.wAplikacji ? 'tak' : 'nie' }, p.wAplikacji ? 'Tak, zalogowany' : 'Nie')),
-          h('div', {}, h('small', {}, 'Ostatnio widziany'), h('span', {}, p.tryb === 'nieobecny' ? api.czasTemu(p.ostatnioWidziany) : 'teraz')),
+          h('div', {}, h('small', {}, 'Ostatnio widziany'), h('span', {}, p.tryb === 'nieobecny' || !p.wAplikacji ? api.czasTemu(p.ostatnioWidziany) : 'teraz')),
           h('div', {}, h('small', {}, 'Gdzie jest'), h('span', {}, p.tryb === 'biuro' ? (pokoj?.nazwa ?? '–') : tryb)),
           h('div', {}, h('small', {}, 'Nastrój zespołu'), h('span', {}, '😊 ' + p.nastroj + '%')),
         ),
@@ -256,8 +258,8 @@ export class Interfejs {
       ),
       h('div.po-akcje', {},
         h('button.btn.btn-glowny', { onclick: () => this.zlecenie.otworz({ osoba: id }) }, ikona('zadanie'), 'Zleć zadanie'),
-        h('button.btn', { onclick: () => this.czat.otworz(id) }, ikona('czat'), 'Napisz'),
-        h('button.btn', {
+        ja ? null : h('button.btn', { onclick: () => this.czat.otworz(id) }, ikona('czat'), 'Napisz'),
+        ja ? null : h('button.btn', {
           klasa: prosba ? 'btn-stan-' + prosba.stan : '',
           disabled: prosba?.stan === 'oczekuje' || p.tryb === 'nieobecny' ? true : null,
           title: p.tryb === 'nieobecny' ? 'Osoba jest nieobecna' : 'Wyślij prośbę o połączenie zdalnym pulpitem',
@@ -265,7 +267,9 @@ export class Interfejs {
         }, ikona('pulpit'), prosba?.stan === 'oczekuje' ? 'Czeka na akceptację…' : prosba?.stan === 'zaakceptowano' ? 'Pulpit zaakceptowany ✓' : 'Poproś o zdalny pulpit'),
         ch ? h('button.btn', { klasa: this.silnik.sledzony === ch ? 'aktywny' : '', onclick: () => { if (this.silnik.sledzony === ch) this.silnik.sledz(null); else { this.silnik.lecDo(ch.pozycja.x, ch.pozycja.z, Math.max(this.silnik.zoom, 3.5), 0.6, 200); this.silnik.sledz(ch, 200) } this._rysujOsobe() } }, ikona('oko'), this.silnik.sledzony === ch ? 'Przestań śledzić' : 'Śledź w biurze') : h('button.btn', { disabled: true }, ikona('oko'), 'Poza biurem'),
       ),
-      prosba?.stan === 'zaakceptowano' ? h('div.info-box', {}, '🖥️ ', `${p.imie} zaakceptował(a) prośbę. Samo połączenie zdalnym pulpitem uruchomi moduł backendu (w przygotowaniu).`) : null,
+      prosba?.stan === 'zaakceptowano' ? h('div.info-box', {}, '🖥️ ', `${p.imie} zaakceptował(a) prośbę. Samo połączenie zdalnym pulpitem (WebRTC) to kolejna historyjka (PZS-14).`) : null,
+      prosba?.stan === 'odrzucono' ? h('div.info-box', {}, '🖥️ ', `${p.imie} odrzucił(a) prośbę o zdalny pulpit.`) : null,
+      ja ? this._mojeUstawienia(p) : null,
       h('div.sekcja', {},
         h('div.sekcja-nag', {}, h('b', {}, 'Zadania'), h('span.szary', {}, zadania.length + ' łącznie')),
         h('div.kafelki-mini', {},
@@ -284,12 +288,39 @@ export class Interfejs {
     )
   }
 
+  /** Mój status dla innych i wylogowanie (panel zalogowanej osoby). */
+  _mojeUstawienia(p) {
+    if (!api.trybSerwera()) return h('div.info-box', {}, 'Tryb demo: backend nie działa, zmiany nie są zapisywane. Uruchom serwer (npm run backend), żeby dane trafiały do bazy.')
+    const wybrany = p.wybranyStatus ?? p.status
+    return h('div.sekcja', {},
+      h('div.sekcja-nag', {}, h('b', {}, 'Mój status'), h('span.szary', {}, 'widzą go inni')),
+      h('div.segment.moj-status', {}, ...['dostepny', 'zajety', 'spotkanie', 'zaraz_wracam'].map((s) => h('button', {
+        klasa: s === wybrany ? 'aktywny' : '',
+        onclick: async () => {
+          try { await api.ustawMojStatus(s); dzwiek.graj('klik'); this._rysujOsobe() } catch (e) { this.toast(e.message, 'alarm') }
+        },
+      }, api.STATUSY[s].nazwa))),
+      h('div.po-akcje', {}, h('button.btn', { onclick: async () => { await api.wyloguj(); location.replace('logowanie.html?dalej=index.html') } }, ikona('zamknij'), 'Wyloguj')),
+    )
+  }
+
   _kartaZadania(z) {
     const s = api.STATUSY_ZADAN[z.status]
     const prio = { wysoki: '#ff7a45', średni: '#ffc145', niski: '#9fb0cc' }[z.priorytet]
+    // status zmienia osoba, która dostała zadanie, albo ta, która je zleciła
+    const status = api.mozeZmieniac(z)
+      ? h('select.zad-status-wybor', {
+        style: { '--kolor': s.kolor }, title: 'Zmień status',
+        onchange: async (e) => {
+          try { await api.zmienZadanie(z.klucz, { status: e.target.value }); dzwiek.graj('klik') } catch (b) { this.toast(b.message, 'alarm'); e.target.value = z.status }
+          if (this.wybor?.typ === 'osoba') this._rysujOsobe()
+        },
+      }, ...Object.entries(api.STATUSY_ZADAN).map(([k, v]) => h('option', { value: k, selected: k === z.status ? true : null }, v.nazwa)))
+      : h('span.zad-status', { style: { '--kolor': s.kolor } }, s.nazwa)
     return h('div.zadanie', { klasa: z.nowe ? 'nowe' : '' },
-      h('div.zad-gora', {}, h('span.zad-klucz', {}, z.klucz), h('span.zad-status', { style: { '--kolor': s.kolor } }, s.nazwa)),
+      h('div.zad-gora', {}, h('span.zad-klucz', {}, z.klucz), status),
       h('div.zad-tytul', {}, z.tytul),
+      z.zlecil && z.zlecil !== z.osoba ? h('div.zad-zlecil', {}, 'zlecił(a): ' + api.imieNazwisko(z.zlecil)) : null,
       h('div.zad-dol', {},
         h('span.zad-pasek', {}, h('i', { style: { width: z.postep + '%', background: s.kolor } })),
         h('span.zad-proc', {}, z.postep + '%'),
@@ -338,12 +369,14 @@ export class Interfejs {
         h('div.kafel', {}, h('b', {}, zrobione), h('small', {}, 'zrobionych')),
       ),
       h('div.po-akcje', {},
-        h('button.btn.btn-glowny', { onclick: () => this.zlecenie.otworz({ dzial: d.id }) }, ikona('zadanie'), 'Zleć zadanie działowi'),
+        h('button.btn.btn-glowny', { disabled: ludzie.length ? null : true, onclick: () => this.zlecenie.otworz({ dzial: d.id }) }, ikona('zadanie'), 'Zleć zadanie działowi'),
         h('button.btn', { onclick: () => this.spotkanieOkno.otworz({ osoby: ludzie.filter((p) => p.tryb === 'biuro').map((p) => p.id), temat: `Spotkanie działu: ${d.nazwa}` }) }, ikona('spotkanie'), 'Spotkanie działu'),
       ),
       h('div.sekcja', {},
         h('div.sekcja-nag', {}, h('b', {}, 'Kierownik działu')),
-        h('button.wiersz-osoby', { onclick: () => this.wybierzOsobe(kier.id) }, this.avatar(kier.id, 34), h('div', {}, h('b', {}, `${kier.imie} ${kier.nazwisko}`), h('small', {}, kier.rola))),
+        kier
+          ? h('button.wiersz-osoby', { onclick: () => this.wybierzOsobe(kier.id) }, this.avatar(kier.id, 34), h('div', {}, h('b', {}, `${kier.imie} ${kier.nazwisko}`), h('small', {}, kier.rola)))
+          : h('div.pusto', {}, 'Dział nie ma jeszcze pracowników.'),
       ),
       h('div.sekcja', {},
         h('div.sekcja-nag', {}, h('b', {}, 'Co teraz robią'), h('span.szary', {}, 'na żywo · ' + ludzie.length + ' os.')),
@@ -384,7 +417,7 @@ export class Interfejs {
       pokoj.id === 'sala' ? h('div.sekcja', {},
         h('div.sekcja-nag', {}, h('b', {}, 'Spotkanie')),
         sp ? h('div.info-box.info-fiolet', {}, h('b', {}, sp.temat), h('div', {}, `${sp.uczestnicy.length} uczestników · od ${new Date(sp.od).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}`),
-          h('button.btn.btn-maly', { onclick: () => { this.biuro.zakonczSpotkanie(); this._rysujPokoj() } }, 'Zakończ spotkanie'))
+          h('button.btn.btn-maly', { onclick: () => { this.zakonczSpotkanie(); this._rysujPokoj() } }, 'Zakończ spotkanie'))
           : h('div', {}, h('div.szary', { style: { marginBottom: '10px' } }, 'Sala jest teraz wolna.'), h('button.btn.btn-glowny', { onclick: () => this.spotkanieOkno.otworz() }, ikona('spotkanie'), 'Zwołaj spotkanie')),
       ) : null,
       h('div.sekcja', {},
@@ -555,9 +588,47 @@ export class Interfejs {
       if (this.wybor?.typ === 'osoba' && this.wybor.id === zadanie.osoba) this._rysujOsobe()
     })
     api.na('pulpit', ({ id }) => { if (this.wybor?.typ === 'osoba' && this.wybor.id === id) this._rysujOsobe() })
+    api.na('prosba-pulpit', ({ prosba }) => {
+      if (prosba.stan === 'oczekuje') this.oknoPulpitu.pokazProsbe(prosba)
+      else this.oknoPulpitu.zamknijProsbe(prosba.id)
+    })
+    // status z serwera (ktoś się zalogował, wylogował albo zmienił status)
+    api.na('obecnosc-serwer', (p) => { if (this.wybor?.typ === 'osoba' && this.wybor.id === p.id) this._odswiezObecnoscWPanelu(p) })
+    api.na('spotkanie', ({ typ, spotkanie, odeMnie }) => {
+      if (odeMnie) return // u siebie już zwołane / zakończone
+      if (typ === 'start') this.biuro.zwolaj(spotkanie.uczestnicy, spotkanie.temat, { id: spotkanie.id, cicho: true })
+      else if (this.biuro.spotkanie?.id === spotkanie.id) this.biuro.zakonczSpotkanie()
+      if (this.wybor?.typ === 'pokoj') this._rysujPokoj()
+    })
+    let rozlaczony = false
+    api.na('polaczenie', ({ ok }) => {
+      if (!ok && !rozlaczony) { rozlaczony = true; this.toast('Utracono połączenie z serwerem. Próbuję połączyć ponownie…', 'alarm') }
+      if (ok && rozlaczony) { rozlaczony = false; this.toast('Połączenie z serwerem wróciło.', 'sukces') }
+    })
+    for (const p of api.prosbyDoMnie()) this.oknoPulpitu.pokazProsbe(p)
     api.na('wiadomosc', () => this._odswiezLicznikCzatu())
     this._odswiezPowiadomienia()
     this._odswiezLicznikCzatu()
+  }
+
+  _odswiezObecnoscWPanelu() {
+    // przerysowanie panelu tylko gdy nikt nie pisze w nim tekstu
+    if (!this.panelTresc.contains(document.activeElement)) this._rysujOsobe()
+  }
+
+  /** Zwołanie spotkania: w trybie serwera zapis w bazie i zaproszenia dla uczestników. */
+  async zwolajSpotkanie(osoby, temat) {
+    const sp = this.biuro.zwolaj(osoby, temat)
+    try {
+      const s = await api.zwolajSpotkanie(osoby, temat)
+      if (s) sp.id = s.id
+    } catch (e) { this.toast('Spotkanie nie zapisało się na serwerze: ' + e.message, 'alarm') }
+  }
+
+  zakonczSpotkanie() {
+    const id = this.biuro.spotkanie?.id
+    this.biuro.zakonczSpotkanie()
+    api.zakonczSpotkanie(id)
   }
 
   _odswiezLicznikCzatu() {
@@ -570,8 +641,13 @@ export class Interfejs {
     const d = new Date()
     this.zegar.innerHTML = `<b>${d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}</b>${d.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' })}`
     const ps = api.pracownicy()
-    const wb = ps.filter((p) => p.tryb === 'biuro').length, zd = ps.filter((p) => p.tryb === 'zdalnie').length, nb = ps.filter((p) => p.tryb === 'nieobecny').length
-    this.obecnosc.innerHTML = `<span class="ob ob-b">● ${wb} w biurze</span><span class="ob ob-z">● ${zd} zdalnie</span><span class="ob ob-n">● ${nb} nieobecna</span>`
+    if (api.trybSerwera()) {
+      const on = ps.filter((p) => p.wAplikacji).length
+      this.obecnosc.innerHTML = `<span class="ob ob-b">● ${on} w aplikacji</span><span class="ob ob-n">● ${ps.length - on} offline</span>`
+    } else {
+      const wb = ps.filter((p) => p.tryb === 'biuro').length, zd = ps.filter((p) => p.tryb === 'zdalnie').length, nb = ps.filter((p) => p.tryb === 'nieobecny').length
+      this.obecnosc.innerHTML = `<span class="ob ob-b">● ${wb} w biurze</span><span class="ob ob-z">● ${zd} zdalnie</span><span class="ob ob-n">● ${nb} nieobecna</span><span class="ob ob-n">· tryb demo</span>`
+    }
     const sp = this.biuro.spotkanie
     this.spotkanieChip.style.display = sp ? '' : 'none'
     this.pasek.querySelector('.gp-sprint').style.display = sp ? 'none' : ''

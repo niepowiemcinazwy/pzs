@@ -9,6 +9,7 @@ import '@fontsource/tiny5/400.css'
 import '@fontsource/tiny5/latin-ext-400.css'
 import { PRACOWNICY } from './dane/przykladowe.js'
 import { mojeZadania, zmienStatus, podsumowanie, zalogowanaOsoba, STATUSY, NAZWY_STATUSOW, KLUCZ_SESJI, STRONA_LOGOWANIA } from './dane/mojeZadania.js'
+import { dostepny, token, ustawToken, zapytanie } from './dane/serwer.js'
 
 const KLUCZ_ZMIAN = 'te-zmiany-statusow'
 const kto = document.getElementById('kto')
@@ -23,9 +24,36 @@ function zapiszZmiany(z) {
   try { localStorage.setItem(KLUCZ_ZMIAN, JSON.stringify(z)) } catch { /* brak dostępu do localStorage */ }
 }
 
-const osoba = zalogowanaOsoba(sessionStorage)
-const pracownik = PRACOWNICY.find((p) => p.id === osoba)
-let zmiany = czytajZmiany()
+// Tryb serwera (PZS-87): zadania i zmiany statusu idą do bazy. Tryb demo: dane przykładowe + zmiany w localStorage.
+const naSerwerze = (await dostepny()) && !!token()
+let osoba = zalogowanaOsoba(sessionStorage)
+let pracownik = null
+let zadaniaZSerwera = null
+let zmiany = naSerwerze ? {} : czytajZmiany()
+
+if (naSerwerze) {
+  try {
+    const ja = await zapytanie('GET', '/api/ja')
+    osoba = ja.id
+    pracownik = ja
+    zadaniaZSerwera = await zapytanie('GET', `/api/zadania?osoba=${encodeURIComponent(osoba)}`)
+  } catch (e) {
+    if (e.status === 401) ustawToken(null)
+    osoba = null
+  }
+} else {
+  pracownik = PRACOWNICY.find((p) => p.id === osoba)
+}
+
+async function zmienStatusZadania(klucz, status) {
+  if (!naSerwerze) {
+    zmiany = zmienStatus(zmiany, klucz, status)
+    zapiszZmiany(zmiany)
+    return
+  }
+  const z = await zapytanie('PATCH', `/api/zadania/${encodeURIComponent(klucz)}`, { status })
+  zadaniaZSerwera = zadaniaZSerwera.map((x) => (x.klucz === klucz ? z : x))
+}
 
 function element(tag, klasa, tekst) {
   const el = document.createElement(tag)
@@ -41,9 +69,8 @@ function wiersz(z) {
   const wybor = element('select')
   wybor.setAttribute('aria-label', `Status ${z.klucz}`)
   for (const s of STATUSY) wybor.add(new Option(NAZWY_STATUSOW[s], s, false, s === z.status))
-  wybor.addEventListener('change', () => {
-    zmiany = zmienStatus(zmiany, z.klucz, wybor.value)
-    zapiszZmiany(zmiany)
+  wybor.addEventListener('change', async () => {
+    try { await zmienStatusZadania(z.klucz, wybor.value) } catch (e) { suma.textContent = 'Nie zapisano: ' + e.message; wybor.value = z.status; return }
     pokaz()
   })
   li.append(opis, wybor)
@@ -51,7 +78,7 @@ function wiersz(z) {
 }
 
 function pokaz() {
-  const zadania = mojeZadania(osoba, undefined, zmiany)
+  const zadania = mojeZadania(osoba, zadaniaZSerwera ?? undefined, zmiany)
   const liczby = podsumowanie(zadania)
   suma.textContent = STATUSY.map((s) => `${NAZWY_STATUSOW[s]}: ${liczby[s]}`).join(' · ')
   lista.replaceChildren(...(zadania.length ? zadania.map(wiersz) : [element('li', 'zadanie', 'Nie masz przypisanych zadań.')]))
@@ -64,6 +91,12 @@ if (!pracownik) {
   document.getElementById('wyloguj').hidden = true
 } else {
   kto.textContent = `${pracownik.imie} ${pracownik.nazwisko} · ${pracownik.rola}`
-  document.getElementById('wyloguj').addEventListener('click', () => sessionStorage.removeItem(KLUCZ_SESJI))
+  document.getElementById('wyloguj').addEventListener('click', async (e) => {
+    e.preventDefault()
+    if (naSerwerze) await zapytanie('POST', '/api/wyloguj').catch(() => {})
+    ustawToken(null)
+    sessionStorage.removeItem(KLUCZ_SESJI)
+    location.href = STRONA_LOGOWANIA
+  })
   pokaz()
 }

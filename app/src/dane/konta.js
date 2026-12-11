@@ -1,6 +1,6 @@
-// Konta do logowania (PZS-6). Na razie bez backendu: konta powstają z listy pracowników,
-// a hasło demo jest sprawdzane po skrócie SHA-256. Po napisaniu backendu wystarczy podmienić
-// wnętrze zaloguj() na zapytanie do serwera.
+// Konta do logowania (PZS-6). Z backendem (PZS-87) loguje zalogujNaSerwerze() – hasło sprawdza serwer.
+// Bez backendu (tryb demo) zaloguj() sprawdza hasło demo po skrócie SHA-256; z tej listy kont
+// backend zakłada też konta w bazie przy pierwszym starcie.
 import { PRACOWNICY } from './przykladowe.js'
 
 /** Strona, na którą trafia pracownik po udanym logowaniu. */
@@ -39,6 +39,23 @@ export async function zaloguj(email, haslo) {
   // ten sam komunikat dla złego e-maila i złego hasła: nie zdradzamy, które konta istnieją
   if (!konto || (await skrot(haslo)) !== SKROT_HASLA_DEMO) return { ok: false, blad: 'Nieprawidłowy e-mail lub hasło.' }
   return { ok: true, konto }
+}
+
+/**
+ * Logowanie przez backend (PZS-87): serwer sprawdza hasło w bazie i zwraca token sesji.
+ * Wynik w tym samym kształcie co zaloguj(), żeby strona logowania obsługiwała oba tryby tak samo.
+ */
+export async function zalogujNaSerwerze(email, haslo) {
+  const e = String(email ?? '').trim().toLowerCase()
+  if (!e || !haslo) return { ok: false, blad: 'Podaj e-mail i hasło.' }
+  const { zapytanie, ustawToken } = await import('./serwer.js')
+  try {
+    const { token, osoba } = await zapytanie('POST', '/api/logowanie', { email: e, haslo })
+    ustawToken(token)
+    return { ok: true, konto: { email: osoba.email, osoba: osoba.id, imie: osoba.imie, nazwisko: osoba.nazwisko } }
+  } catch (b) {
+    return { ok: false, blad: b.message }
+  }
 }
 
 /** Zapisuje zalogowaną osobę w magazynie sesji (sessionStorage albo jego zamiennik w testach). */

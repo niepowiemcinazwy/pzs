@@ -22,6 +22,12 @@ const BEZ_UI = new URLSearchParams(location.search).has('bezui')
 
 async function start() {
   const pasek = document.getElementById('ladowanie-postep')
+  const opis = document.getElementById('ladowanie-opis')
+  // backend (app/serwer): jeśli działa, a nikt nie jest zalogowany, najpierw logowanie
+  opis.textContent = 'Łączenie z serwerem…'
+  const polaczenie = await api.polacz()
+  if (polaczenie.zaloguj) { location.replace('logowanie.html?dalej=index.html'); return }
+  opis.textContent = polaczenie.tryb === 'serwer' ? 'Wczytywanie biura, działów i zadań z serwera…' : 'Tryb demo (backend nie działa): dane przykładowe…'
   await Promise.all([document.fonts.load('8px "Tiny5"'), document.fonts.load('14px "Pixelify Sans"')]).catch(() => {})
   await wczytajSprite((p) => { pasek.style.width = Math.round(p * 80) + '%' })
   zbudujBryly()
@@ -64,7 +70,10 @@ async function start() {
   requestAnimationFrame(petla)
 
   document.getElementById('ladowanie').classList.add('ukryte')
-  window.__te = { gotowe: true, silnik, swiat, biuro, ui, api }
+  // spotkanie, które trwa na serwerze, gdy ktoś otwiera aplikację
+  const sp = api.trwajaceSpotkanie()
+  if (sp) biuro.zwolaj(sp.uczestnicy, sp.temat, { id: sp.id, cicho: true })
+  window.__te = { gotowe: true, silnik, swiat, biuro, ui, api, tryb: polaczenie.tryb }
 }
 
 start().catch((e) => {

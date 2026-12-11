@@ -74,7 +74,7 @@ export class Prezentacja {
       const d = api.dzial(k.dzial)
       const ludzie = api.pracownicyDzialu(d.id)
       const wToku = api.zadaniaDzialu(d.id).filter((z) => z.status === 'w_trakcie' || z.status === 'do_review').length
-      this._podpis(`${d.ikona} ${d.nazwa}`, `${ludzie.length} osób · ${wToku} zadań w toku · kierownik: ${api.imieNazwisko(d.kierownik)}`)
+      this._podpis(`${d.ikona} ${d.nazwa}`, `${ludzie.length} osób · ${wToku} zadań w toku · kierownik: ${d.kierownik ? api.imieNazwisko(d.kierownik) : 'brak'}`)
     } else {
       const obecni = api.pracownicy().filter((p) => p.pokoj === k.id && p.tryb === 'biuro').length
       const sp = this.ui.biuro.spotkanie

@@ -309,3 +309,10 @@ body.tryb-prezentacji .et-biurko { display: none; }
 .pole::placeholder, .czat-szukaj::placeholder, .czat-pole::placeholder, .paleta-pole::placeholder { color: var(--atrament-3); }
 .info-czerwony { color: #ffb3b3; }
 .gp-uzytkownik { background: var(--papier-jasny); }
+
+/* ---- backend (PZS-87): zmiana statusu zadania, kto zlecił, mój status */
+.zad-status-wybor { font: 11px var(--font-maly); padding: 1px 4px; color: var(--kolor); background: color-mix(in srgb, var(--kolor) 14%, var(--papier-jasny)); border: 2px solid var(--linia); cursor: pointer; }
+.zad-status-wybor option { color: var(--atrament); background: var(--papier-jasny); }
+.zad-zlecil { margin: -4px 0 6px; font: 11px var(--font-maly); color: var(--atrament-3); }
+.moj-status button { font-size: 12px; text-transform: none; padding: 6px 4px; }
+.okno-pulpitu .wiersz-osoby { cursor: default; margin: 10px 0 4px; }

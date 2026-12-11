@@ -26,7 +26,7 @@ export class OknoZlecenia extends Okno {
     this.priorytet = 'średni'
     const odbiorca = h('select.pole', {},
       h('optgroup', { label: 'Pracownicy' }, ...api.pracownicy().map((p) => h('option', { value: 'o:' + p.id, selected: p.id === osoba ? true : null }, `${p.imie} ${p.nazwisko} – ${api.dzial(p.dzial).nazwa}`))),
-      h('optgroup', { label: 'Cały dział (zadanie dla każdej osoby)' }, ...api.dzialy().map((d) => h('option', { value: 'd:' + d.id, selected: d.id === dzial ? true : null }, `${d.ikona} ${d.nazwa}`))),
+      h('optgroup', { label: 'Cały dział (zadanie dla każdej osoby)' }, ...api.dzialy().filter((d) => api.pracownicyDzialu(d.id).length).map((d) => h('option', { value: 'd:' + d.id, selected: d.id === dzial ? true : null }, `${d.ikona} ${d.nazwa} (${api.pracownicyDzialu(d.id).length} os.)`))),
     )
     const tytul = h('input.pole', { placeholder: 'np. Przygotować raport z testów', maxlength: 90 })
     const opis = h('textarea.pole', { rows: 3, placeholder: 'Opis, linki, kryteria akceptacji…' })
@@ -39,7 +39,7 @@ export class OknoZlecenia extends Okno {
     const szablony = ['Code review', 'Raport tygodniowy', 'Testy przed wdrożeniem', 'Spotkanie z klientem', 'Aktualizacja dokumentacji']
     dodaj(t, 
       h('div.okno-tytul', {}, ikona('zadanie'), 'Zleć zadanie'),
-      h('div.okno-opis', {}, 'Zadanie trafi do pracownika i pojawi się w jego liście zadań (oraz w Jirze po podłączeniu backendu).'),
+      h('div.okno-opis', {}, api.trybSerwera() ? 'Zadanie zapisze się w bazie i od razu pojawi się u pracownika (w biurze i na stronie „Moje zadania”).' : 'Tryb demo: zadanie pojawi się tylko u Ciebie, bo backend nie działa.'),
       h('label.etykieta', {}, 'Dla kogo'), odbiorca,
       h('label.etykieta', {}, 'Tytuł zadania'), tytul,
       h('div.szablony', {}, ...szablony.map((s) => h('button.chip', { onclick: () => { tytul.value = s; tytul.focus() } }, s))),
@@ -56,7 +56,9 @@ export class OknoZlecenia extends Okno {
             if (!tytul.value.trim()) { blad.textContent = 'Wpisz tytuł zadania.'; tytul.focus(); return }
             const [typ, id] = odbiorca.value.split(':')
             const osoby = typ === 'o' ? [id] : api.pracownicyDzialu(id).map((p) => p.id)
-            for (const o of osoby) await api.dodajZadanie({ osoba: o, tytul: tytul.value.trim(), opis: opis.value.trim(), priorytet: this.priorytet, termin: termin.value })
+            try {
+              for (const o of osoby) await api.dodajZadanie({ osoba: o, tytul: tytul.value.trim(), opis: opis.value.trim(), priorytet: this.priorytet, termin: termin.value })
+            } catch (e) { blad.textContent = e.message; return }
             this.zamknij()
             if (typ === 'o') this.ui.wybierzOsobe(id, { lec: false })
           },
@@ -94,7 +96,7 @@ export class OknoSpotkania extends Okno {
     }
     dodaj(t, 
       h('div.okno-tytul', {}, ikona('spotkanie'), 'Zwołaj spotkanie'),
-      h('div.okno-opis', {}, 'Wybrane osoby przyjdą do sali konferencyjnej i usiądą przy stole.'),
+      h('div.okno-opis', {}, api.trybSerwera() ? 'Wybrane osoby dostaną zaproszenie, a ich postacie przyjdą do sali konferencyjnej u wszystkich.' : 'Wybrane osoby przyjdą do sali konferencyjnej i usiądą przy stole.'),
       h('label.etykieta', {}, 'Temat'), pole,
       h('div.szablony', {}, ...['Daily zespołu', 'Planowanie sprintu', 'Przegląd sprintu', 'Retrospektywa', 'Burza mózgów'].map((s) => h('button.chip', { onclick: () => { pole.value = s } }, s))),
       h('div.etykieta-wiersz', {}, h('label.etykieta', {}, 'Uczestnicy (tylko osoby w biurze)'), licznik),
@@ -104,7 +106,7 @@ export class OknoSpotkania extends Okno {
         h('button.btn.btn-glowny', {
           onclick: () => {
             if (!wybrani.size) return
-            this.ui.biuro.zwolaj([...wybrani], pole.value.trim() || 'Spotkanie')
+            this.ui.zwolajSpotkanie([...wybrani], pole.value.trim() || 'Spotkanie')
             this.zamknij()
             this.ui.wybierzPokoj(POKOJE.find((p) => p.id === 'sala'))
           },
@@ -113,6 +115,50 @@ export class OknoSpotkania extends Okno {
     )
     odswiez()
     this.pokaz()
+  }
+}
+
+/** Ktoś prosi o dostęp do mojego pulpitu: akceptuję albo odrzucam (tryb serwera). */
+export class OknoPulpitu extends Okno {
+  constructor(ui) {
+    super(ui, 'okno-pulpitu')
+    this.kolejka = []
+  }
+
+  pokazProsbe(prosba) {
+    if (!this.kolejka.some((p) => p.id === prosba.id)) this.kolejka.push(prosba)
+    if (!this.otwarte) this._nastepna()
+  }
+
+  zamknijProsbe(id) {
+    this.kolejka = this.kolejka.filter((p) => p.id !== id)
+    if (this.otwarte && this.biezaca?.id === id) { this.zamknij(); this._nastepna() }
+  }
+
+  _nastepna() {
+    this.biezaca = this.kolejka.shift()
+    if (!this.biezaca) return
+    const p = this.biezaca
+    const kto = api.pracownik(p.od)
+    const blad = h('div.blad')
+    const odpowiedz = async (stan) => {
+      try { await api.odpowiedzNaPulpit(p.id, stan) } catch (e) { blad.textContent = e.message; return }
+      dzwiek.graj(stan === 'zaakceptowano' ? 'sukces' : 'klik')
+      this.zamknij()
+      this._nastepna()
+    }
+    dodaj(wyczysc(this.tresc),
+      h('div.okno-tytul', {}, ikona('pulpit'), 'Prośba o zdalny pulpit'),
+      h('div.wiersz-osoby', {}, kto ? this.ui.avatar(kto.id, 40) : null, h('div', {}, h('b', {}, api.imieNazwisko(p.od)), h('small', {}, kto?.rola ?? ''))),
+      h('div.okno-opis', {}, 'prosi o dostęp do Twojego pulpitu. Bez Twojej zgody nikt nie zobaczy Twojego ekranu.'),
+      blad,
+      h('div.okno-przyciski', {},
+        h('button.btn', { onclick: () => odpowiedz('odrzucono') }, 'Odrzuć'),
+        h('button.btn.btn-glowny', { onclick: () => odpowiedz('zaakceptowano') }, ikona('pulpit'), 'Akceptuj'),
+      ),
+    )
+    this.pokaz()
+    dzwiek.graj('powiadomienie')
   }
 }
 

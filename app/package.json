@@ -2,7 +2,7 @@
   "name": "team-environment",
   "productName": "Team Environment",
   "version": "0.4.1",
-  "description": "Team Environment - firma jako biuro w izometrycznym pixel-arcie (front, dane przykładowe)",
+  "description": "Team Environment - firma jako biuro w izometrycznym pixel-arcie (front + backend REST/SQLite)",
   "author": "Dawid Wawer, Mateusz Sobczak, Kamil Styn",
   "license": "UNLICENSED",
   "private": true,
@@ -14,8 +14,9 @@
     "build": "vite build",
     "dist": "vite build && electron-builder --win portable",
     "serwer": "vite build && vite preview",
-    "test": "node --test \"test/*.test.js\"",
-    "lint": "eslint ."
+    "test": "node --experimental-sqlite --no-warnings --test \"test/*.test.js\"",
+    "lint": "eslint .",
+    "backend": "node --experimental-sqlite --no-warnings serwer/start.js"
   },
   "build": {
     "appId": "pl.ug.teamenvironment",
