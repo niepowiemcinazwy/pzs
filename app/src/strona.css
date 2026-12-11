@@ -16,3 +16,48 @@ body { display: flex; justify-content: center; align-items: flex-start; min-heig
 a { color: var(--turkus); }
 .stopka { display: flex; justify-content: space-between; margin-top: 20px; }
 #wersja { position: fixed; right: 8px; bottom: 6px; color: var(--atrament-3); font-family: var(--font-maly); font-size: 12px; }
+
+/* ---------- logowanie (wygląd jak panele biura) */
+body.strona-logowania {
+  align-items: center; padding: 32px 16px;
+  background:
+    radial-gradient(ellipse at 50% 35%, rgba(255,179,71,.10), transparent 60%),
+    linear-gradient(rgba(255,255,255,.025) 2px, transparent 2px) 0 0 / 32px 32px,
+    linear-gradient(90deg, rgba(255,255,255,.025) 2px, transparent 2px) 0 0 / 32px 32px,
+    var(--noc);
+}
+.lg { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 18px; }
+.lg-marka { display: flex; align-items: center; gap: 12px; justify-content: center; }
+.lg-znak { width: 48px; height: 48px; background: var(--bursztyn); color: var(--ciemny); border: 3px solid #000; box-shadow: inset -4px -4px 0 var(--bursztyn-c), inset 3px 3px 0 #ffe0a8, 4px 4px 0 #000; display: grid; place-items: center; font: 700 20px var(--font); }
+.lg-nazwa { font: 700 22px var(--font); }
+.lg-firma { font: 13px var(--font); color: var(--atrament-2); }
+.lg-karta { background: var(--papier); border: var(--ramka); box-shadow: var(--bevel), var(--cien); padding: 24px 24px 18px; }
+.lg-karta h1 { margin: 0; font-size: 24px; color: var(--bursztyn); }
+.lg-opis { margin: 4px 0 16px; color: var(--atrament-2); font-size: 14px; }
+
+.lg-konta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px; }
+.lg-konto { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px 8px; background: var(--papier-2); border: 2px solid var(--linia); box-shadow: 0 3px 0 #000; color: var(--atrament); font: 600 14px var(--font); cursor: pointer; }
+.lg-konto:hover { background: var(--papier-3); border-color: var(--linia-hi); }
+.lg-konto:active { transform: translateY(3px); box-shadow: none; }
+.lg-konto.wybrane { border-color: var(--bursztyn); background: rgba(255,179,71,.12); }
+.lg-konto img { width: 54px; height: 66px; image-rendering: pixelated; background: color-mix(in srgb, var(--kolor, #9c8468) 30%, #1b1a21); border: 2px solid #000; }
+.lg-konto small { font: 11px var(--font-maly); color: var(--atrament-3); text-align: center; line-height: 1.2; }
+
+.lg-pole { display: block; margin-bottom: 12px; }
+.lg-pole span { display: block; margin-bottom: 4px; color: var(--atrament-2); font: 12px var(--font-maly); text-transform: uppercase; letter-spacing: .5px; }
+.lg-pole input { width: 100%; padding: 10px 12px; background: var(--papier-jasny); color: var(--atrament); border: 2px solid var(--linia); box-shadow: inset 2px 2px 0 rgba(0,0,0,.5); font: 15px var(--font); outline: none; }
+.lg-pole input::placeholder { color: var(--atrament-3); opacity: .6; }
+.lg-pole input:focus { border-color: var(--bursztyn); box-shadow: inset 2px 2px 0 rgba(0,0,0,.5), 0 0 0 2px rgba(255,179,71,.25); }
+.strona-logowania .blad { margin: 0 0 10px; font-size: 14px; }
+.lg-przycisk { width: 100%; padding: 11px 16px 10px; background: var(--bursztyn); color: var(--ciemny); border: 2px solid #000; box-shadow: inset -3px -3px 0 var(--bursztyn-c), inset 2px 2px 0 #ffe0a8, 0 4px 0 #000; font: 700 17px var(--font); cursor: pointer; }
+.lg-przycisk:hover:not([disabled]) { background: #ffc46b; }
+.lg-przycisk:active:not([disabled]) { transform: translateY(4px); box-shadow: inset -3px -3px 0 var(--bursztyn-c); }
+.lg-przycisk[disabled] { opacity: .6; cursor: wait; }
+
+.lg-dol { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 16px; padding-top: 12px; border-top: 2px solid var(--papier-3); font: 12px var(--font-maly); color: var(--atrament-3); }
+.strona-logowania .podpowiedz { margin: 0; }
+.strona-logowania .podpowiedz b { color: var(--atrament-2); font-weight: 400; }
+.lg-serwer { display: inline-flex; align-items: center; gap: 6px; }
+.lg-serwer i { width: 9px; height: 9px; border: 2px solid #000; background: var(--atrament-3); }
+.lg-serwer.ok i { background: var(--zielony); }
+.lg-serwer.demo i { background: var(--bursztyn); }
