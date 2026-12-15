@@ -344,3 +344,20 @@ test('zadania: numer usuniętego nie wraca, kontrola tytułu i daty, postęp po 
   assert.equal((await api('POST', '/api/spotkania', { token, dane: { uczestnicy: [{ a: 1 }] } })).status, 400)
   assert.equal((await api('POST', '/api/wiadomosci/przeczytane', { token, dane: { z: { a: 1 } } })).status, 400)
 })
+
+test('zdarzenie tuż po zamknięciu strumienia przy wylogowaniu nie wywraca serwera', async () => {
+  const token = await zaloguj('kamil.styn@atlas-software.pl')
+  const koniec = zakonczony(token)
+  for (let i = 0; i < 50 && !serwer.zdarzenia.online('kamil'); i++) await new Promise((r) => setTimeout(r, 20))
+  // zdarzenie wysłane po res.end(), ale przed "close": strumień jest jeszcze na liście połączeń
+  let nadalNaLiscie = false
+  const usunSesje = baza.usunSesje
+  baza.usunSesje = function (skrot) {
+    usunSesje.call(this, skrot)
+    queueMicrotask(() => { nadalNaLiscie = serwer.zdarzenia.online('kamil'); serwer.zdarzenia.emituj('kamil', 'test', {}) })
+  }
+  try { await api('POST', '/api/wyloguj', { token }) } finally { delete baza.usunSesje }
+  assert.ok(nadalNaLiscie)
+  assert.equal(await zLimitem(koniec), true)
+  assert.equal((await api('GET', '/api/zdrowie')).status, 200)
+})

@@ -46,6 +46,8 @@ export function utworzSerwer(baza, { log = () => {} } = {}) {
   }
 
   function wyslij(res, zdarzenie, dane) {
+    // strumień zamknięty przez zamknijNiewazne() może jeszcze czekać na zdarzenie close
+    if (res.writableEnded) return
     res.write(`event: ${zdarzenie}\ndata: ${JSON.stringify(dane)}\n\n`)
   }
   /** do: id osoby, tablica id albo '*' (wszyscy zalogowani). */
