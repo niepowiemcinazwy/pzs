@@ -1,0 +1,11 @@
+# Strona i API pod jednym adresem; certyfikat https Caddy pobiera sam.
+201-7-22-42.sslip.io {
+	encode gzip
+	handle /api/* {
+		reverse_proxy 127.0.0.1:3001
+	}
+	handle {
+		root * /opt/pzs/app/dist
+		file_server
+	}
+}

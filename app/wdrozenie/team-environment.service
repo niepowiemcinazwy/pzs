@@ -1,0 +1,23 @@
+# systemd: backend Team Environment na VPS (PZS-87)
+[Unit]
+Description=Team Environment - backend
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pzs
+Group=pzs
+WorkingDirectory=/opt/pzs/app
+Environment=PORT=3001 HOST=127.0.0.1 BAZA=/var/lib/pzs/team-environment.db TZ=Europe/Warsaw
+ExecStart=/opt/node/bin/node --experimental-sqlite --no-warnings serwer/start.js
+Restart=always
+RestartSec=2
+StateDirectory=pzs
+StateDirectoryMode=0700
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

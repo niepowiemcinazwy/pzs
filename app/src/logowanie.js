@@ -9,13 +9,14 @@ import '@fontsource/tiny5/400.css'
 import '@fontsource/tiny5/latin-ext-400.css'
 import { zaloguj, zalogujNaSerwerze, zapiszSesje, emailPracownika, PO_ZALOGOWANIU } from './dane/konta.js'
 import { PRACOWNICY, FIRMA } from './dane/przykladowe.js'
-import { dostepny } from './dane/serwer.js'
+import { adresSerwera, dostepny } from './dane/serwer.js'
 import { portret } from './engine2d/postacie.js'
 
 const formularz = document.getElementById('logowanie')
 const blad = document.getElementById('blad')
 const przycisk = formularz.querySelector('button')
 const stanSerwera = document.getElementById('serwer')
+const podpowiedz = document.querySelector('.podpowiedz')
 
 document.getElementById('firma').textContent = FIRMA.nazwa
 
@@ -54,6 +55,9 @@ const czySerwer = dostepny()
 czySerwer.then((ok) => {
   stanSerwera.classList.add(ok ? 'ok' : 'demo')
   stanSerwera.lastElementChild.textContent = ok ? 'Serwer połączony' : 'Brak serwera – tryb demo'
+  // na publicznym serwerze konta mają własne hasła, więc podpowiedź z hasłem demo znika
+  const lokalnie = ['localhost', '127.0.0.1'].includes(new URL(adresSerwera()).hostname)
+  podpowiedz.hidden = ok && !lokalnie
 })
 
 formularz.addEventListener('submit', async (e) => {
