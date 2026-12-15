@@ -25,6 +25,8 @@ export default defineConfig({
     transformIndexHtml: (html) => html.replaceAll('%COMMIT%', COMMIT),
   }],
   build: {
+    // top-level await na stronie „Moje zadania” (Electron 33 i obecne przeglądarki to obsługują)
+    target: 'es2022',
     outDir: 'dist',
     emptyOutDir: true,
     chunkSizeWarningLimit: 2000,

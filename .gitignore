@@ -18,3 +18,9 @@ release/
 Thumbs.db
 .vscode/
 .idea/
+
+# baza danych backendu (lokalna, z hasłami i wiadomościami)
+app/serwer/dane/
+*.db
+*.db-shm
+*.db-wal

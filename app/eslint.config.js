@@ -15,8 +15,8 @@ export default [
     languageOptions: { globals: { ...globals.browser, __COMMIT__: 'readonly' } },
   },
   {
-    // konfiguracja Vite, testy i skrypty uruchamia Node.js
-    files: ['*.js', 'test/**/*.js', 'scripts/**/*.{js,cjs}', 'electron/**/*.cjs', 'narzedzia/**/*.{js,cjs,mjs}'],
+    // konfiguracja Vite, testy, backend i skrypty uruchamia Node.js
+    files: ['*.js', 'test/**/*.js', 'serwer/**/*.js', 'scripts/**/*.{js,cjs}', 'electron/**/*.cjs', 'narzedzia/**/*.{js,cjs,mjs}'],
     languageOptions: { globals: { ...globals.node } },
   },
   {

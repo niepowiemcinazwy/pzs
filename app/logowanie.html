@@ -6,18 +6,34 @@
     <title>Logowanie – Team Environment</title>
     <meta name="commit" content="%COMMIT%" />
   </head>
-  <body>
-    <main class="karta">
-      <h1>Logowanie</h1>
-      <p class="opis">Zaloguj się kontem firmowym, żeby zobaczyć swoje zadania.</p>
-      <form id="logowanie" novalidate>
-        <label class="pole"><span>E-mail</span><input id="email" name="email" type="email" autocomplete="username" required /></label>
-        <label class="pole"><span>Hasło</span><input id="haslo" name="haslo" type="password" autocomplete="current-password" required /></label>
-        <p class="blad" id="blad" role="alert"></p>
-        <button class="przycisk" type="submit">Zaloguj</button>
-      </form>
-      <p class="podpowiedz">Konto demo: kamil.styn@atlas-software.pl, hasło: demo123</p>
-      <div class="stopka"><a href="./">← Wróć do biura</a></div>
+  <body class="strona-logowania">
+    <main class="lg">
+      <header class="lg-marka">
+        <div class="lg-znak">TE</div>
+        <div>
+          <div class="lg-nazwa">Team Environment</div>
+          <div class="lg-firma" id="firma">wirtualne biuro zespołu</div>
+        </div>
+      </header>
+
+      <section class="lg-karta">
+        <h1>Zaloguj się</h1>
+        <p class="lg-opis">Wybierz swoje konto albo wpisz e-mail firmowy.</p>
+
+        <div class="lg-konta" id="konta" role="list"></div>
+
+        <form id="logowanie" novalidate>
+          <label class="lg-pole"><span>E-mail</span><input id="email" name="email" type="email" autocomplete="username" placeholder="imie.nazwisko@firma.pl" required /></label>
+          <label class="lg-pole"><span>Hasło</span><input id="haslo" name="haslo" type="password" autocomplete="current-password" placeholder="••••••" required /></label>
+          <p class="blad" id="blad" role="alert"></p>
+          <button class="lg-przycisk" type="submit">Zaloguj</button>
+        </form>
+
+        <div class="lg-dol">
+          <span class="lg-serwer" id="serwer"><i></i><span>Sprawdzam serwer…</span></span>
+          <span class="podpowiedz">hasło demo: <b>demo123</b></span>
+        </div>
+      </section>
     </main>
     <div id="wersja">wersja %COMMIT%</div>
     <script type="module" src="/src/logowanie.js"></script>

@@ -24,11 +24,9 @@ Celujemy w firmy do ok. 50 osób.
 2. **Zlecanie zadań** - z poziomu biura można kliknąć pracownika albo cały dział i zlecić zadanie (tytuł, opis, termin). Zadanie naprawdę trafia do pracownika, a jego status (do zrobienia / w trakcie / zrobione) widać potem w biurze.
 3. **Kontakt z pracownikiem** - wysyłanie prywatnych wiadomości do pracownika oraz połączenie zdalnym pulpitem z jego komputerem, bezpośrednio z widoku biura.
 
-Na razie skupiamy się na przygotowaniu środowiska i planowaniu, implementacja w kolejnych sprintach.
+## Aplikacja
 
-## Aplikacja (prototyp frontu)
-
-W folderze [`app/`](app/) jest pierwsza wersja frontu: biuro w izometrycznym pixel-arcie (Electron), na razie na danych przykładowych.
+W folderze [`app/`](app/) jest front (biuro w izometrycznym pixel-arcie) i backend z bazą danych. Bez backendu aplikacja działa w trybie demo na danych przykładowych.
 Jak uruchomić: [app/JAK_URUCHOMIC.md](app/JAK_URUCHOMIC.md).
 
 ## Zespół i role
@@ -48,6 +46,8 @@ Właściciele ról:
 
 ## Linki
 
+- Aplikacja z backendem (VPS): https://201-7-22-42.sslip.io
+- Wersja demo bez backendu (GitHub Pages): https://niepowiemcinazwy.github.io/pzs/
 - Jira (Scrum, projekt PZS): https://kamilstyn.atlassian.net/jira/software/projects/PZS/boards/34/backlog
 - Prototyp (Figma): https://www.figma.com/proto/VXvWzQiQY4Bn5eZO0fx9hA/PZS?node-id=1005-139&starting-point-node-id=1005-139
 - Definition of Done: [DEFINITION_OF_DONE.md](DEFINITION_OF_DONE.md)
@@ -55,7 +55,8 @@ Właściciele ról:
 ## Stos technologiczny
 
 - Front: JavaScript, Canvas 2D (silnik izometryczny), Vite, Electron (wersja na komputer)
-- Backend (w kolejnych sprintach): Node.js + PostgreSQL
+- Backend: Node.js (`node:http`) + SQLite, zmiany na żywo przez Server-Sent Events
+- Serwer: VPS z Ubuntu 24.04, Caddy (https), konfiguracja w [`app/wdrozenie/`](app/wdrozenie/)
 - Testy: `node:test` (`npm test`), lint: ESLint (`npm run lint`)
 - CI/CD: GitHub Actions – `build`, `test`, `lint` przy każdym Pull Requeście; po scaleniu do `main` `deploy` na GitHub Pages i test po wdrożeniu `smoke`
 - Serwer deweloperski: https://niepowiemcinazwy.github.io/pzs/

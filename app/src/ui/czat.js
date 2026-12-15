@@ -24,6 +24,7 @@ export class Czat {
     this.pole = h('textarea.czat-pole', {
       rows: 1, placeholder: 'Napisz wiadomość…',
       onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this._wyslij() } },
+      oninput: () => { if (this.rozmowca && this.pole.value.trim()) api.piszeDo(this.rozmowca) },
     })
     this.widokRozmowy = h('div.czat-widok.ukryty', {},
       this.nagRozmowy,
@@ -36,9 +37,9 @@ export class Czat {
     this.el = h('aside.czat', {}, this.widokListy, this.widokRozmowy)
     ui.k.append(this.el)
 
-    api.na('wiadomosc', ({ id }) => {
+    api.na('wiadomosc', ({ id, wiadomosc }) => {
       if (this.otwarty && this.rozmowca === id) { api.oznaczPrzeczytane(id); this._rysujRozmowe() }
-      else if (id && api.nieprzeczytane(id)) { dzwiek.graj('wiadomosc'); this.ui.toast(`Nowa wiadomość od: ${api.imieNazwisko(id)}`, 'wiadomosc', null) }
+      else if (id && wiadomosc && wiadomosc.od !== 'ja' && api.nieprzeczytane(id)) { dzwiek.graj('wiadomosc'); this.ui.toast(`Nowa wiadomość od: ${api.imieNazwisko(id)}: ${wiadomosc.tekst.slice(0, 60)}`, 'wiadomosc', null) }
       this.odswiezListe()
     })
     api.na('pisze', ({ id, pisze }) => { this.pisze[id] = pisze; if (this.rozmowca === id) this._rysujRozmowe() })
@@ -111,7 +112,7 @@ export class Czat {
       this.ui.avatar(p.id, 40),
       h('div.cn-tekst', { onclick: () => this.ui.wybierzOsobe(p.id), title: 'Pokaż w biurze' },
         h('b', {}, `${p.imie} ${p.nazwisko}`),
-        h('div.cn-status', {}, h('span.kropka', { style: { background: st.kolor } }), st.nazwa, ' · ', p.wAplikacji ? 'w aplikacji' : 'poza aplikacją', ' · ', p.tryb === 'nieobecny' ? 'widziany ' + api.czasTemu(p.ostatnioWidziany) : 'aktywny teraz'),
+        h('div.cn-status', {}, h('span.kropka', { style: { background: st.kolor } }), st.nazwa, ' · ', p.wAplikacji ? 'w aplikacji' : 'poza aplikacją', ' · ', p.tryb === 'nieobecny' || !p.wAplikacji ? 'widziany ' + api.czasTemu(p.ostatnioWidziany) : 'aktywny teraz'),
         h('div.cn-akt', {}, p.aktywnosc),
       ),
       h('button.gp-ikona.male', { title: 'Zamknij', onclick: () => this.zamknij() }, ikona('zamknij')),
@@ -124,9 +125,13 @@ export class Czat {
     const lista = api.rozmowa(id)
     wyczysc(this.wiadomosci)
     if (!lista.length) this.wiadomosci.append(h('div.pusto', {}, 'Rozpocznij rozmowę. Wiadomości trafiają prosto do aplikacji pracownika.'))
+    // „przeczytane” pod ostatnią moją wiadomością, którą rozmówca już widział (tryb serwera)
+    const przeczytane = api.przeczytaneDo(id)
+    const ostatniaPrzeczytana = przeczytane ? lista.findLast((w) => w.od === 'ja' && w.utworzono && w.utworzono <= przeczytane) : null
     for (const w of lista) {
       if (w.od === 'system') { this.wiadomosci.append(h('div.wiad-system', {}, w.tekst)); continue }
-      this.wiadomosci.append(h('div.wiad', { klasa: w.od === 'ja' ? 'moja' : '' }, h('div.wiad-tekst', {}, w.tekst), h('div.wiad-czas', {}, w.czas)))
+      this.wiadomosci.append(h('div.wiad', { klasa: w.od === 'ja' ? 'moja' : '' }, h('div.wiad-tekst', {}, w.tekst),
+        h('div.wiad-czas', {}, w.czas, w === ostatniaPrzeczytana ? ' · ✓ przeczytane' : '')))
     }
     if (this.pisze[id]) this.wiadomosci.append(h('div.wiad.pisze', {}, h('div.wiad-tekst', {}, h('i'), h('i'), h('i'))))
     this.wiadomosci.scrollTop = this.wiadomosci.scrollHeight
@@ -135,9 +140,16 @@ export class Czat {
   async _wyslij() {
     const t = this.pole.value.trim()
     if (!t || !this.rozmowca) return
+    const id = this.rozmowca
     this.pole.value = ''
-    dzwiek.graj('wyslano')
-    await api.wyslijWiadomosc(this.rozmowca, t)
+    api.piszeDo(id, false)
+    try {
+      await api.wyslijWiadomosc(id, t)
+      dzwiek.graj('wyslano')
+    } catch (e) {
+      this.pole.value = t
+      this.ui.toast('Nie wysłano wiadomości: ' + e.message, 'alarm')
+    }
     this._rysujRozmowe()
   }
 }

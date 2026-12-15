@@ -1,5 +1,7 @@
-// DANE PRZYKŁADOWE (front bez backendu).
-// Wszystko tutaj jest zmyślone i zostanie zastąpione danymi z API (patrz src/dane/api.js).
+// DANE STARTOWE.
+// Bez backendu aplikacja działa na tych danych (tryb demo). Z backendem (app/serwer) osoby, zadania i wiadomości
+// przychodzą z bazy, a stąd brany jest tylko wygląd postaci, ich biurka i opisy działów.
+// W firmie są tylko trzy osoby z zespołu projektu: Dawid, Mateusz i Kamil.
 
 export const FIRMA = {
   nazwa: 'Atlas Software sp. z o.o.',
@@ -19,25 +21,25 @@ export const DZIALY = [
   {
     id: 'kierownictwo', nazwa: 'Kierownictwo', kolor: '#ffc145', ikona: '◆',
     opis: 'Planowanie projektów, harmonogramy, koordynacja działów i raporty dla zarządu.',
-    kierownik: 'tomasz',
+    kierownik: null,
     cele: ['Harmonogram sprintów do końca roku', 'Raport z realizacji projektów za wrzesień'],
   },
   {
     id: 'hr', nazwa: 'Kadry i HR', kolor: '#3ddc84', ikona: '♥',
     opis: 'Rekrutacja, onboarding nowych osób, urlopy, szkolenia i sprawy kadrowe.',
-    kierownik: 'karolina',
+    kierownik: null,
     cele: ['Onboarding 2 nowych osób', 'Plan szkoleń na listopad'],
   },
   {
     id: 'marketing', nazwa: 'Marketing', kolor: '#b48cff', ikona: '✦',
     opis: 'Kampanie, social media, materiały graficzne i strona internetowa firmy.',
-    kierownik: 'joanna',
+    kierownik: null,
     cele: ['Kampania jesienna w social media', 'Nowa strona produktu', 'Materiały na targi IT'],
   },
   {
     id: 'dev', nazwa: 'Development', kolor: '#2ec4b6', ikona: '⌘',
     opis: 'Programowanie aplikacji: frontend, backend, API i aplikacja mobilna.',
-    kierownik: 'michal',
+    kierownik: null,
     cele: ['Sprint 14: moduł zleceń', 'Migracja API do wersji 2', 'Poprawki wydajności widoku 3D'],
   },
   {
@@ -74,23 +76,8 @@ export const POMIESZCZENIA = {
 /** Pracownicy. wyglad = jak rysowana jest postać (pixel-art), stanowisko = id biurka z planu biura. */
 export const PRACOWNICY = [
   { id: 'dawid', imie: 'Dawid', nazwisko: 'Wawer', rola: 'Lider zespołu / Product Owner / DevOps', dzial: 'zarzad', stanowisko: 'z1', wyglad: { skora: '#e8b48c', wlosy: '#6b3f22', fryzura: 'krotkie', gora: 'garnitur', kolorGory: '#2b3550', krawat: '#ff7a45', kolorDolu: '#232838' }, zespolProjektu: true },
-  { id: 'barbara', imie: 'Barbara', nazwisko: 'Kowalczyk', rola: 'Dyrektor finansowa', dzial: 'zarzad', stanowisko: 'z2', wyglad: { skora: '#f1c7a0', wlosy: '#d9b25a', fryzura: 'dlugie', gora: 'garnitur', kolorGory: '#4a2b3d', krawat: '#f2efe8', dol: 'spodnica', kolorDolu: '#2a1f2a' } },
-  { id: 'tomasz', imie: 'Tomasz', nazwisko: 'Nowicki', rola: 'Kierownik projektów', dzial: 'kierownictwo', stanowisko: 'k1', wyglad: { skora: '#e2a982', wlosy: '#3b2a20', fryzura: 'krotkie', gora: 'koszula', kolorGory: '#5b7fb8', krawat: '#2c3e50', okulary: true, kolorDolu: '#2b2f3a' } },
-  { id: 'ewa', imie: 'Ewa', nazwisko: 'Zielińska', rola: 'Kierownik operacyjna', dzial: 'kierownictwo', stanowisko: 'k2', wyglad: { skora: '#f1c7a0', wlosy: '#2a1d18', fryzura: 'kok', gora: 'sweter', kolorGory: '#c0607a', kolorDolu: '#2d2a3a' } },
-  { id: 'karolina', imie: 'Karolina', nazwisko: 'Wójcik', rola: 'Specjalistka HR', dzial: 'hr', stanowisko: 'h1', wyglad: { skora: '#e8b48c', wlosy: '#7a4a2a', fryzura: 'dlugie', gora: 'koszula', kolorGory: '#4f9d6e', dol: 'spodnica', kolorDolu: '#3a2f45' } },
-  { id: 'joanna', imie: 'Joanna', nazwisko: 'Kamińska', rola: 'Kierownik marketingu', dzial: 'marketing', stanowisko: 'mn0', wyglad: { skora: '#f1c7a0', wlosy: '#1f1a1a', fryzura: 'kucyk', gora: 'garnitur', kolorGory: '#6b4fa0', krawat: '#f2efe8', kolorDolu: '#2a2438' } },
-  { id: 'piotr', imie: 'Piotr', nazwisko: 'Mazur', rola: 'Grafik', dzial: 'marketing', stanowisko: 'ms0', wyglad: { skora: '#c98e62', wlosy: '#2a1d18', fryzura: 'loki', gora: 'bluza', kolorGory: '#e07a3a', sluchawki: true, kolorDolu: '#34405a' } },
-  { id: 'natalia', imie: 'Natalia', nazwisko: 'Dąbrowska', rola: 'Specjalistka social media', dzial: 'marketing', stanowisko: 'mn1', wyglad: { skora: '#8d5a3b', wlosy: '#1a1414', fryzura: 'dlugie', gora: 'sweter', kolorGory: '#b48cff', kolorDolu: '#2b2f3a' } },
-  { id: 'oliwia', imie: 'Oliwia', nazwisko: 'Lis', rola: 'Copywriterka', dzial: 'marketing', stanowisko: 'ms1', wyglad: { skora: '#f1c7a0', wlosy: '#a0522d', fryzura: 'grzywka', gora: 'koszula', kolorGory: '#f0c050', dol: 'spodnica', kolorDolu: '#3b3550' } },
-  { id: 'michal', imie: 'Michał', nazwisko: 'Król', rola: 'Senior developer', dzial: 'dev', stanowisko: 'dn0', wyglad: { skora: '#e8b48c', wlosy: '#1e1a18', fryzura: 'krotkie', gora: 'bluza', kolorGory: '#2a8f88', okulary: true, sluchawki: true, kolorDolu: '#2b2f3a' } },
-  { id: 'pawel', imie: 'Paweł', nazwisko: 'Jankowski', rola: 'Frontend developer', dzial: 'dev', stanowisko: 'ds0', wyglad: { skora: '#f1c7a0', wlosy: '#d9b25a', fryzura: 'grzywka', gora: 'koszula', kolorGory: '#3c6fd1', kolorDolu: '#3a3f4f' } },
-  { id: 'aleksandra', imie: 'Aleksandra', nazwisko: 'Wieczorek', rola: 'Backend developer', dzial: 'dev', stanowisko: 'dn1', wyglad: { skora: '#e2a982', wlosy: '#1a1414', fryzura: 'dlugie', gora: 'sweter', kolorGory: '#3a7d6a', okulary: true, kolorDolu: '#2b2f3a' } },
-  { id: 'krzysztof', imie: 'Krzysztof', nazwisko: 'Pawlak', rola: 'Junior developer', dzial: 'dev', stanowisko: 'ds1', wyglad: { skora: '#e8b48c', wlosy: '#4a3020', fryzura: 'krotkie', gora: 'bluza', kolorGory: '#7d4dbd', kolorDolu: '#3b4a6a' } },
-  { id: 'wiktor', imie: 'Wiktor', nazwisko: 'Szymański', rola: 'Mobile developer', dzial: 'dev', stanowisko: 'd2n0', wyglad: { skora: '#c98e62', wlosy: '#2a1d18', fryzura: 'krotkie', gora: 'bluza', kolorGory: '#d65a5a', kolorDolu: '#2b2f3a' } },
   { id: 'kamil', imie: 'Kamil', nazwisko: 'Styn', rola: 'Quality Assurance / Infrastruktura', dzial: 'qa', stanowisko: 'qn0', wyglad: { skora: '#e8b48c', wlosy: '#2a2018', fryzura: 'grzywka', gora: 'koszula', kolorGory: '#4aa3d9', okulary: true, kolorDolu: '#2a3040' }, zespolProjektu: true },
-  { id: 'zuzanna', imie: 'Zuzanna', nazwisko: 'Grabowska', rola: 'Testerka manualna', dzial: 'qa', stanowisko: 'qs0', wyglad: { skora: '#f1c7a0', wlosy: '#c9a227', fryzura: 'kucyk', gora: 'koszula', kolorGory: '#e86f8a', kolorDolu: '#323a52' } },
   { id: 'mateusz', imie: 'Mateusz', nazwisko: 'Sobczak', rola: 'Quality Assurance / Infrastruktura', dzial: 'infra', stanowisko: 'i1', wyglad: { skora: '#e2a982', wlosy: '#1c1714', fryzura: 'krotkie', gora: 'bluza', kolorGory: '#3b5bdb', sluchawki: true, kolorDolu: '#252a36' }, zespolProjektu: true },
-  { id: 'lukasz', imie: 'Łukasz', nazwisko: 'Zając', rola: 'Administrator sieci', dzial: 'infra', stanowisko: 'i2', wyglad: { skora: '#c98e62', wlosy: '#3a2a20', fryzura: 'lyse', gora: 'koszula', kolorGory: '#556b8a', okulary: true, kolorDolu: '#2b2f3a' } },
 ]
 
 /** Teksty w dymkach nad głową podczas pracy (zależnie od działu). */
@@ -116,28 +103,6 @@ export const ZADANIA = [
   { klucz: 'SCRUM-15', tytul: 'Scenariusze testów modułu zleceń', osoba: 'kamil', status: 'w_trakcie', postep: 45, priorytet: 'wysoki', termin: '2026-10-31' },
   { klucz: 'SCRUM-16', tytul: 'Plan testów przed wdrożeniem sprintu 14', osoba: 'kamil', status: 'do_review', postep: 90, priorytet: 'średni', termin: '2026-10-23' },
   { klucz: 'SCRUM-17', tytul: 'Testy regresji widoku biura', osoba: 'kamil', status: 'do_zrobienia', postep: 0, priorytet: 'niski', termin: '2026-11-13' },
-  { klucz: 'SCRUM-21', tytul: 'Budżet działu IT na 2027', osoba: 'barbara', status: 'w_trakcie', postep: 55, priorytet: 'wysoki', termin: '2026-10-30' },
-  { klucz: 'SCRUM-22', tytul: 'Faktury za październik', osoba: 'barbara', status: 'do_zrobienia', postep: 0, priorytet: 'średni', termin: '2026-11-03' },
-  { klucz: 'SCRUM-25', tytul: 'Harmonogram sprintów do końca roku', osoba: 'tomasz', status: 'w_trakcie', postep: 75, priorytet: 'wysoki', termin: '2026-10-25' },
-  { klucz: 'SCRUM-26', tytul: 'Raport realizacji projektów: wrzesień', osoba: 'tomasz', status: 'zrobione', postep: 100, priorytet: 'średni', termin: '2026-10-10' },
-  { klucz: 'SCRUM-27', tytul: 'Grafik dyżurów na listopad', osoba: 'ewa', status: 'w_trakcie', postep: 30, priorytet: 'średni', termin: '2026-10-28' },
-  { klucz: 'SCRUM-28', tytul: 'Zamówienie sprzętu dla nowych osób', osoba: 'ewa', status: 'do_review', postep: 85, priorytet: 'wysoki', termin: '2026-10-24' },
-  { klucz: 'SCRUM-31', tytul: 'Onboarding: Wiktor Szymański', osoba: 'karolina', status: 'w_trakcie', postep: 65, priorytet: 'wysoki', termin: '2026-10-26' },
-  { klucz: 'SCRUM-32', tytul: 'Ogłoszenie: junior QA', osoba: 'karolina', status: 'do_zrobienia', postep: 0, priorytet: 'średni', termin: '2026-11-02' },
-  { klucz: 'SCRUM-35', tytul: 'Kampania jesienna: harmonogram postów', osoba: 'joanna', status: 'w_trakcie', postep: 50, priorytet: 'wysoki', termin: '2026-10-29' },
-  { klucz: 'SCRUM-36', tytul: 'Banery na targi IT', osoba: 'piotr', status: 'w_trakcie', postep: 80, priorytet: 'wysoki', termin: '2026-10-24' },
-  { klucz: 'SCRUM-37', tytul: 'Grafiki do kampanii jesiennej', osoba: 'piotr', status: 'do_zrobienia', postep: 0, priorytet: 'średni', termin: '2026-11-05' },
-  { klucz: 'SCRUM-38', tytul: 'Statystyki social media: październik', osoba: 'natalia', status: 'w_trakcie', postep: 35, priorytet: 'niski', termin: '2026-10-31' },
-  { klucz: 'SCRUM-39', tytul: 'Teksty na nową stronę produktu', osoba: 'oliwia', status: 'do_review', postep: 95, priorytet: 'wysoki', termin: '2026-10-23' },
-  { klucz: 'SCRUM-41', tytul: 'Moduł zleceń: API', osoba: 'aleksandra', status: 'w_trakcie', postep: 60, priorytet: 'wysoki', termin: '2026-10-30' },
-  { klucz: 'SCRUM-42', tytul: 'Moduł zleceń: formularz w widoku biura', osoba: 'pawel', status: 'w_trakcie', postep: 40, priorytet: 'wysoki', termin: '2026-10-30' },
-  { klucz: 'SCRUM-43', tytul: 'Code review: migracja API v2', osoba: 'michal', status: 'do_review', postep: 90, priorytet: 'wysoki', termin: '2026-10-23' },
-  { klucz: 'SCRUM-44', tytul: 'Wydajność renderowania biura 3D', osoba: 'michal', status: 'w_trakcie', postep: 20, priorytet: 'średni', termin: '2026-11-06' },
-  { klucz: 'SCRUM-45', tytul: 'Poprawka: logowanie na Safari', osoba: 'krzysztof', status: 'w_trakcie', postep: 70, priorytet: 'średni', termin: '2026-10-24' },
-  { klucz: 'SCRUM-46', tytul: 'Aplikacja mobilna: ekran powiadomień', osoba: 'wiktor', status: 'do_zrobienia', postep: 10, priorytet: 'średni', termin: '2026-11-13' },
-  { klucz: 'SCRUM-48', tytul: 'Testy manualne: czat', osoba: 'zuzanna', status: 'w_trakcie', postep: 55, priorytet: 'średni', termin: '2026-10-29' },
-  { klucz: 'SCRUM-51', tytul: 'Aktualizacja przełączników w serwerowni', osoba: 'lukasz', status: 'w_trakcie', postep: 25, priorytet: 'średni', termin: '2026-11-04' },
-  { klucz: 'SCRUM-52', tytul: 'Kopie zapasowe: test odtworzenia', osoba: 'lukasz', status: 'do_zrobienia', postep: 0, priorytet: 'wysoki', termin: '2026-10-27' },
 ]
 
 /** Historia czatu: id rozmówcy -> wiadomości (od: 'ja' lub id). */
@@ -150,12 +115,6 @@ export const CZAT = {
   kamil: [
     { od: 'ja', tekst: 'Wrzucisz scenariusze testów do Jiry?', czas: '08:58' },
     { od: 'kamil', tekst: 'Scenariusze do modułu zleceń są już w Jirze (SCRUM-15).', czas: '09:10' },
-  ],
-  tomasz: [
-    { od: 'tomasz', tekst: 'Przegląd sprintu przesunięty na 11:00.', czas: '08:15' },
-  ],
-  joanna: [
-    { od: 'joanna', tekst: 'Potrzebujemy zrzutów ekranu z biura 3D do kampanii :)', czas: 'wczoraj' },
   ],
 }
 

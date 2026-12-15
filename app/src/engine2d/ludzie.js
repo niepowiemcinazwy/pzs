@@ -161,37 +161,25 @@ export class Biuro {
   }
 
   // ------------------------------------------------------------------ losowe wydarzenia (żeby biuro "żyło")
+  // W trybie serwera nie zmyślamy wiadomości ani wdrożeń: zostaje tylko (lokalny) alarm w serwerowni.
   _wydarzenia(dt) {
     this._doWydarzenia = (this._doWydarzenia ?? 25) - dt
     if (this._doWydarzenia > 0) return
     this._doWydarzenia = los(40, 80)
     const r = Math.random()
-    if (r < 0.4) {
-      const kto = wybierz(['joanna', 'tomasz', 'michal', 'karolina', 'natalia', 'lukasz', 'zuzanna'])
+    if (r < 0.4 && !api.trybSerwera()) {
+      const kto = wybierz(['mateusz', 'kamil'])
       const tekst = {
-        joanna: 'Zerkniesz na banery na targi? Są w folderze Marketing.',
-        tomasz: 'Przypominam o przeglądzie sprintu o 11:00.',
-        michal: 'Code review migracji API skończone, można mergować.',
-        karolina: 'Wiktor ma jutro drugi dzień onboardingu, wpadniesz się przywitać?',
-        natalia: 'Statystyki z social mediów wrzuciłam do raportu.',
-        lukasz: 'W nocy zrobiła się kopia zapasowa, wszystko OK.',
-        zuzanna: 'Znalazłam błąd w czacie, zgłoszenie w Jirze.',
+        mateusz: wybierz(['W nocy zrobiła się kopia zapasowa, wszystko OK.', 'Pipeline na main zielony 👍', 'Serwer deweloperski zaktualizowany.']),
+        kamil: wybierz(['Znalazłem błąd w czacie, zgłoszenie w Jirze.', 'Testy regresji przeszły.', 'Sprawdzone na serwerze, działa.']),
       }[kto]
       api.wiadomoscPrzychodzaca(kto, tekst)
-      const ch = this.postacie.get(kto)
-      ch?.powiedz('Piszę do Dawida 💬', 3)
-    } else if (r < 0.6) {
-      const p = api.pracownik('wiktor')
-      const online = p.status !== 'offline'
-      api.aktualizujObecnosc('wiktor', online
-        ? { status: 'zaraz_wracam', aktywnosc: 'Pracuje zdalnie: przerwa' }
-        : { status: 'zajety', aktywnosc: 'Pracuje zdalnie: aplikacja mobilna' })
-    } else if (r < 0.72 && !this.alarm && !this.spotkanie) {
+      this.postacie.get(kto)?.powiedz('Piszę do Dawida 💬', 3)
+    } else if (r < 0.55 && !this.alarm && !this.spotkanie) {
       this.wywolajAlarm()
     } else {
-      const devy = [...this.postacie.values()].filter((c) => c.dane.dzial === 'dev' && c.stan === 'siedzi')
-      const d = devy.length ? wybierz(devy) : null
-      if (d) { d.powiedz('Wdrożone na serwer deweloperski 🚀', 4); api.powiadom({ typ: 'sukces', tekst: `${d.dane.imie} ${d.dane.nazwisko} wdrożył(a) nową wersję na serwer deweloperski`, osoba: d.id }) }
+      const m = this.postacie.get('mateusz')
+      if (m && m.stan === 'siedzi' && !m.zajecie) m.powiedz(wybierz(['Wdrożone na serwer deweloperski 🚀', 'Pipeline zielony ✅', 'Logi czyste']), 4)
     }
   }
 
@@ -344,7 +332,9 @@ export class Biuro {
   }
 
   // ------------------------------------------------------------------ postęp zadań
+  // W trybie demo postacie same „robią” zadania. W trybie serwera postęp zmieniają tylko prawdziwi ludzie.
   _postepZadan(dt) {
+    if (api.trybSerwera()) return
     this._licznikPostepu = (this._licznikPostepu ?? 0) + dt
     if (this._licznikPostepu < 4) return
     this._licznikPostepu = 0
@@ -361,8 +351,9 @@ export class Biuro {
   }
 
   // ------------------------------------------------------------------ spotkania
-  zwolaj(osoby, temat) {
-    if (this.spotkanie) this.zakonczSpotkanie()
+  /** id = numer spotkania w bazie (tryb serwera), żeby dało się je potem zakończyć u wszystkich. */
+  zwolaj(osoby, temat, { id = null, cicho = false } = {}) {
+    if (this.spotkanie) this.zakonczSpotkanie({ cicho: true })
     const miejsca = [...MIEJSCA_SPOTKAN]
     const uczestnicy = []
     osoby.forEach((id) => {
@@ -379,12 +370,12 @@ export class Biuro {
       })
       uczestnicy.push(id)
     })
-    this.spotkanie = { temat, uczestnicy, od: Date.now() }
-    api.powiadom({ typ: 'spotkanie', tekst: `Spotkanie „${temat}” – ${uczestnicy.length} os. w sali konferencyjnej` })
+    this.spotkanie = { id, temat, uczestnicy, od: Date.now() }
+    if (!cicho) api.powiadom({ typ: 'spotkanie', tekst: `Spotkanie „${temat}” – ${uczestnicy.length} os. w sali konferencyjnej` })
     return this.spotkanie
   }
 
-  zakonczSpotkanie() {
+  zakonczSpotkanie({ cicho = false } = {}) {
     if (!this.spotkanie) return
     const { temat, uczestnicy } = this.spotkanie
     this.spotkanie = null
@@ -397,7 +388,7 @@ export class Biuro {
         this._wrocDoBiurka(ch)
       }, i * 350)
     })
-    api.powiadom({ typ: 'spotkanie', tekst: `Zakończono spotkanie „${temat}”` })
+    if (!cicho) api.powiadom({ typ: 'spotkanie', tekst: `Zakończono spotkanie „${temat}”` })
   }
 
   // ------------------------------------------------------------------ alarm w serwerowni
@@ -408,7 +399,7 @@ export class Biuro {
     this.alarm = { szafa, od: Date.now() }
     api.powiadom({ typ: 'alarm', tekst: `Alarm: ${szafa.id} – wysoka temperatura (78°C)` })
     // najbliższy admin idzie naprawić
-    const admin = ['mateusz', 'lukasz'].map((id) => this.postacie.get(id)).find((c) => c && !c.zajecie) ?? this.postacie.get('mateusz')
+    const admin = this.postacie.get('mateusz') ?? [...this.postacie.values()].find((c) => !c.zajecie)
     if (admin) {
       setTimeout(() => {
         admin.zajecie = { typ: 'naprawa' }
