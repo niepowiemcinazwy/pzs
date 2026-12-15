@@ -618,11 +618,11 @@ export class Interfejs {
 
   /** Zwołanie spotkania: w trybie serwera zapis w bazie i zaproszenia dla uczestników. */
   async zwolajSpotkanie(osoby, temat) {
+    // najpierw serwer: może odmówić, gdy trwa cudze spotkanie
+    let s
+    try { s = await api.zwolajSpotkanie(osoby, temat) } catch (e) { this.toast('Nie udało się zwołać spotkania: ' + e.message, 'alarm'); return }
     const sp = this.biuro.zwolaj(osoby, temat)
-    try {
-      const s = await api.zwolajSpotkanie(osoby, temat)
-      if (s) sp.id = s.id
-    } catch (e) { this.toast('Spotkanie nie zapisało się na serwerze: ' + e.message, 'alarm') }
+    if (s) sp.id = s.id
   }
 
   zakonczSpotkanie() {

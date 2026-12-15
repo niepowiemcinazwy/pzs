@@ -5,6 +5,9 @@ import { BladDanych, STATUSY_OSOBY } from './baza.js'
 import { sprawdz, nowyToken, skrotTokenu } from './hasla.js'
 
 const MAX_CIALO = 64 * 1024
+// logowanie: po tylu nieudanych próbach na jedno konto z jednego adresu trzeba odczekać
+const MAX_PROB = 10
+const OKNO_PROB = 15 * 60 * 1000
 
 class BladHttp extends Error {
   constructor(kod, komunikat) { super(komunikat); this.kod = kod }
@@ -19,6 +22,28 @@ export function utworzSerwer(baza, { log = () => {} } = {}) {
   // osoba -> Set(odpowiedzi SSE). Osoba z co najmniej jednym połączeniem jest "w aplikacji".
   const polaczenia = new Map()
   const online = (id) => (polaczenia.get(id)?.size ?? 0) > 0
+
+  /** Zamyka strumienie osoby, których sesja już nie istnieje (wylogowanie, zmiana hasła, koniec ważności). */
+  function zamknijNiewazne(osoba) {
+    for (const res of [...(polaczenia.get(osoba) ?? [])]) if (!baza.osobaSesji(res.sesja)) res.end()
+  }
+
+  // ---------------------------------------------------------------- limit prób logowania
+  const proby = new Map()
+  function kluczProby(req, email) {
+    // za proxy (Caddy na tym samym serwerze) prawdziwy adres jest w X-Forwarded-For
+    const gniazdo = req.socket.remoteAddress ?? ''
+    const lokalne = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(gniazdo)
+    const ip = (lokalne && req.headers['x-forwarded-for']?.split(',').pop().trim()) || gniazdo
+    return `${ip}|${email.trim().toLowerCase().slice(0, 200)}`
+  }
+  function nieudanaProba(klucz) {
+    const t = Date.now()
+    if (proby.size > 1000) for (const [k, p] of proby) if (p.do < t) proby.delete(k)
+    const p = proby.get(klucz)
+    if (p && p.do > t) p.ile++
+    else proby.set(klucz, { ile: 1, do: t + OKNO_PROB })
+  }
 
   function wyslij(res, zdarzenie, dane) {
     res.write(`event: ${zdarzenie}\ndata: ${JSON.stringify(dane)}\n\n`)
@@ -84,18 +109,27 @@ export function utworzSerwer(baza, { log = () => {} } = {}) {
   const trasy = [
     ['GET', '/api/zdrowie', () => ({ ok: true, nazwa: 'Team Environment API', czas: Date.now() }), { publiczna: true }],
 
-    ['POST', '/api/logowanie', async ({ dane }) => {
-      const konto = dane.email ? baza.kontoPoEmailu(dane.email) : null
+    ['POST', '/api/logowanie', async ({ req, dane }) => {
+      wymagaj(typeof dane.email === 'string' && typeof dane.haslo === 'string', 400, 'Podaj e-mail i hasło.')
+      const klucz = kluczProby(req, dane.email)
+      const p = proby.get(klucz)
+      wymagaj(!p || p.do < Date.now() || p.ile < MAX_PROB, 429, 'Za dużo nieudanych prób. Spróbuj ponownie za 15 minut.')
+      const konto = baza.kontoPoEmailu(dane.email)
       // ten sam komunikat dla złego e-maila i złego hasła
-      if (!konto || !sprawdz(dane.haslo ?? '', konto.haslo)) throw new BladHttp(401, 'Nieprawidłowy e-mail lub hasło.')
+      if (!konto || !sprawdz(dane.haslo, konto.haslo)) {
+        nieudanaProba(klucz)
+        throw new BladHttp(401, 'Nieprawidłowy e-mail lub hasło.')
+      }
+      proby.delete(klucz)
       const token = nowyToken()
       baza.zapiszSesje(skrotTokenu(token), konto.id)
       baza.widziany(konto.id)
       return { token, osoba: osobaDlaKlienta(baza.pracownik(konto.id)) }
     }, { publiczna: true }],
 
-    ['POST', '/api/wyloguj', ({ req, url }) => {
+    ['POST', '/api/wyloguj', ({ req, url, osoba }) => {
       baza.usunSesje(skrotTokenu(tokenZZapytania(req, url)))
+      zamknijNiewazne(osoba)
       return { ok: true }
     }],
 
@@ -108,10 +142,12 @@ export function utworzSerwer(baza, { log = () => {} } = {}) {
       return osobaDlaKlienta(baza.pracownik(osoba))
     }],
 
-    ['PUT', '/api/ja/haslo', ({ osoba, dane }) => {
-      wymagaj(sprawdz(dane.stare ?? '', baza.hasloOsoby(osoba)), 400, 'Obecne hasło się nie zgadza.')
+    ['PUT', '/api/ja/haslo', ({ req, url, osoba, dane }) => {
+      wymagaj(typeof dane.stare === 'string' && sprawdz(dane.stare, baza.hasloOsoby(osoba)), 400, 'Obecne hasło się nie zgadza.')
       wymagaj(typeof dane.nowe === 'string' && dane.nowe.length >= 6, 400, 'Nowe hasło musi mieć co najmniej 6 znaków.')
-      baza.zmienHaslo(osoba, dane.nowe)
+      // inne urządzenia zostają wylogowane, zostaje tylko to, na którym zmieniono hasło
+      baza.zmienHaslo(osoba, dane.nowe, skrotTokenu(tokenZZapytania(req, url)))
+      zamknijNiewazne(osoba)
       return { ok: true }
     }],
 
@@ -229,6 +265,10 @@ export function utworzSerwer(baza, { log = () => {} } = {}) {
     }],
 
     ['POST', '/api/spotkania', ({ osoba, dane }) => {
+      wymagaj(dane.uczestnicy === undefined || (Array.isArray(dane.uczestnicy) && dane.uczestnicy.every((u) => typeof u === 'string')), 400, 'Uczestnicy to lista osób.')
+      // cudzego spotkania nie kończymy; własne nowe zastępuje, a zapomniane przestaje blokować po 4 godzinach
+      const trwa = baza.trwajaceSpotkanie()
+      wymagaj(!trwa || trwa.uczestnicy.includes(osoba) || trwa.od < Date.now() - 4 * 3600000, 409, `Trwa już spotkanie „${trwa?.temat}”. Poczekaj, aż się skończy.`)
       const s = baza.zwolajSpotkanie(osoba, dane.temat, dane.uczestnicy)
       emituj('*', 'spotkanie', { typ: 'start', spotkanie: s, przez: osoba })
       for (const kto of s.uczestnicy) if (kto !== osoba) powiadom(kto, { typ: 'spotkanie', tekst: `${imie(osoba)} zaprasza na spotkanie „${s.temat}” w sali konferencyjnej`, dotyczy: osoba })
@@ -251,6 +291,7 @@ export function utworzSerwer(baza, { log = () => {} } = {}) {
 
   function zdarzeniaSSE(req, res, url) {
     const osoba = zalogowany(req, url)
+    res.sesja = skrotTokenu(tokenZZapytania(req, url))
     res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive' })
     res.write('retry: 3000\n\n')
     const bylOnline = online(osoba)
@@ -259,8 +300,8 @@ export function utworzSerwer(baza, { log = () => {} } = {}) {
     wyslij(res, 'witaj', { osoba })
     if (!bylOnline) ogloszObecnosc(osoba)
     // co 25 s komentarz, żeby proxy nie zamknęło cichego połączenia
-    const puls = setInterval(() => res.write(': puls\n\n'), 25000)
-    req.on('close', () => {
+    const puls = setInterval(() => { zamknijNiewazne(osoba); if (!res.writableEnded) res.write(': puls\n\n') }, 25000)
+    res.on('close', () => {
       clearInterval(puls)
       polaczenia.get(osoba)?.delete(res)
       if (!online(osoba)) { baza.widziany(osoba); ogloszObecnosc(osoba) }
@@ -276,8 +317,12 @@ export function utworzSerwer(baza, { log = () => {} } = {}) {
     if (req.headers['access-control-request-private-network']) res.setHeader('Access-Control-Allow-Private-Network', 'true')
     if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return }
 
-    const url = new URL(req.url, 'http://localhost')
+    let sciezka = '?'
     try {
+      // niepoprawny adres (np. "//") nie może wywrócić całego serwera
+      let url
+      try { url = new URL(req.url, 'http://localhost') } catch { throw new BladHttp(400, 'Niepoprawny adres.') }
+      sciezka = url.pathname
       if (req.method === 'GET' && url.pathname === '/api/zdarzenia') { zdarzeniaSSE(req, res, url); return }
       const trasa = trasy.find((t) => t.metoda === req.method && t.re.test(url.pathname))
       if (!trasa) {
@@ -285,18 +330,24 @@ export function utworzSerwer(baza, { log = () => {} } = {}) {
         throw new BladHttp(inna ? 405 : 404, inna ? 'Ta metoda nie jest obsługiwana.' : 'Nie ma takiego adresu.')
       }
       const dopasowanie = url.pathname.match(trasa.re)
-      const param = Object.fromEntries(trasa.nazwy.map((n, i) => [n, decodeURIComponent(dopasowanie[i + 1])]))
+      let param
+      try { param = Object.fromEntries(trasa.nazwy.map((n, i) => [n, decodeURIComponent(dopasowanie[i + 1])])) } catch { throw new BladHttp(400, 'Niepoprawny adres.') }
       const osoba = trasa.publiczna ? null : zalogowany(req, url)
       const dane = ['POST', 'PUT', 'PATCH'].includes(req.method) ? await cialo(req) : {}
       if (typeof dane !== 'object' || dane === null || Array.isArray(dane)) throw new BladHttp(400, 'Oczekiwano obiektu JSON.')
+      // pola są zwykłymi wartościami; jedyna lista to uczestnicy spotkania
+      for (const [pole, w] of Object.entries(dane)) wymagaj(pole === 'uczestnicy' || w === null || typeof w !== 'object', 400, `Niepoprawna wartość pola: ${pole}.`)
       const wynik = await trasa.fn({ req, res, url, param, osoba, dane })
       log(`${req.method} ${url.pathname} ${trasa.kod ?? 200}${osoba ? ' ' + osoba : ''}`)
       odpowiedz(res, trasa.kod ?? 200, wynik)
     } catch (e) {
-      const kod = e instanceof BladHttp ? e.kod : e instanceof BladDanych ? 400 : 500
+      // ERR_INVALID_ARG_TYPE: klient przysłał np. obiekt tam, gdzie baza oczekuje tekstu
+      const zlyTyp = e.code === 'ERR_INVALID_ARG_TYPE'
+      const kod = e instanceof BladHttp ? e.kod : e instanceof BladDanych || zlyTyp ? 400 : 500
       if (kod === 500) console.error(e)
-      log(`${req.method} ${url.pathname} ${kod}`)
-      odpowiedz(res, kod, { blad: kod === 500 ? 'Błąd serwera.' : e.message })
+      log(`${req.method} ${sciezka} ${kod}`)
+      if (res.headersSent) { res.end(); return }
+      odpowiedz(res, kod, { blad: kod === 500 ? 'Błąd serwera.' : zlyTyp ? 'Niepoprawne dane.' : e.message })
     }
   })
   serwer.zdarzenia = { emituj, online }

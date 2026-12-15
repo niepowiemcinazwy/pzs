@@ -34,10 +34,11 @@ npm run backend
 ```
 
 - Port: `PORT=3001`, adres nasłuchu: `HOST=127.0.0.1` (na serwerze `HOST=0.0.0.0`), plik bazy: `BAZA=serwer/dane/team-environment.db`.
+- Publiczny serwer: `PRODUKCJA=1` i `HASLO_STARTOWE=...` (poza repo). Bez hasła startowego pusta baza się nie utworzy.
 - Baza tworzy się sama przy pierwszym starcie (3 konta, ich zadania i kilka wiadomości). Plik bazy nie trafia do gita.
 - Żeby zacząć od czystej bazy: zatrzymaj backend i usuń folder `app/serwer/dane`.
-- Front szuka backendu pod `http://localhost:3001`. Inny adres: dopisz `?api=http://adres:port` do adresu strony
-  (zapamiętuje się) albo zbuduj z `VITE_API=http://adres:port`.
+- Front szuka backendu pod `http://localhost:3001`. Inny port na tym komputerze: dopisz `?api=http://localhost:port`
+  do adresu strony (zapamiętuje się). Inny komputer albo serwer: zbuduj z `VITE_API=https://adres`, bo obce adresy w `?api=` są odrzucane.
 - Bez backendu aplikacja startuje w **trybie demo** (dane przykładowe, nic się nie zapisuje) – tak działa np. wersja na GitHub Pages.
   `?demo` w adresie wymusza tryb demo.
 

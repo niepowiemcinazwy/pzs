@@ -10,6 +10,19 @@ function magazyn() {
 }
 
 /**
+ * Czy wolno wysyłać tam token i hasło. Tylko ten komputer, adres tej strony i adres wbudowany przy budowaniu,
+ * żeby link z ?api=obcy-adres nie wyniósł danych logowania.
+ */
+export function zaufanyAdres(adres) {
+  let u
+  try { u = new URL(adres) } catch { return false }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return false
+  if (['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)) return true
+  const znane = [import.meta.env?.VITE_API, globalThis.location?.origin]
+  return znane.some((z) => { try { return new URL(z).origin === u.origin } catch { return false } })
+}
+
+/**
  * Adres backendu. Kolejność: ?api=... w adresie strony (zapamiętywany), zapisany wcześniej,
  * zmienna VITE_API przy budowaniu, a na końcu localhost:3001.
  */
@@ -17,9 +30,10 @@ export function adresSerwera() {
   const m = magazyn()
   try {
     const zAdresu = new URLSearchParams(globalThis.location?.search ?? '').get('api')
-    if (zAdresu) m?.setItem(KLUCZ_ADRESU, zAdresu)
+    if (zAdresu && zaufanyAdres(zAdresu)) m?.setItem(KLUCZ_ADRESU, zAdresu)
   } catch { /* brak location albo localStorage – zostaje adres domyślny */ }
-  const zapisany = m?.getItem(KLUCZ_ADRESU)
+  let zapisany = m?.getItem(KLUCZ_ADRESU)
+  if (zapisany && !zaufanyAdres(zapisany)) { m.removeItem(KLUCZ_ADRESU); zapisany = null }
   return (zapisany || import.meta.env?.VITE_API || DOMYSLNY_ADRES).replace(/\/+$/, '')
 }
 

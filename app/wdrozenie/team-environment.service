@@ -8,7 +8,9 @@ Wants=network-online.target
 User=pzs
 Group=pzs
 WorkingDirectory=/opt/pzs/app
-Environment=PORT=3001 HOST=127.0.0.1 BAZA=/var/lib/pzs/team-environment.db TZ=Europe/Warsaw
+Environment=PORT=3001 HOST=127.0.0.1 BAZA=/var/lib/pzs/team-environment.db TZ=Europe/Warsaw PRODUKCJA=1
+# HASLO_STARTOWE=... tylko tutaj na serwerze, nigdy w repo
+EnvironmentFile=-/etc/pzs.env
 ExecStart=/opt/node/bin/node --experimental-sqlite --no-warnings serwer/start.js
 Restart=always
 RestartSec=2

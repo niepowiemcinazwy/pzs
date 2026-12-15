@@ -1,10 +1,12 @@
 // Testy backendu (PZS-87): REST API na prawdziwym serwerze HTTP z bazą SQLite w pamięci.
 import test, { before, after } from 'node:test'
 import assert from 'node:assert/strict'
+import { request } from 'node:http'
 import { Baza } from '../serwer/baza.js'
 import { utworzSerwer } from '../serwer/app.js'
 import { sprawdz, zahaszuj } from '../serwer/hasla.js'
 import { HASLO_DEMO } from '../src/dane/konta.js'
+import { zaufanyAdres } from '../src/dane/serwer.js'
 
 let serwer, adres, baza
 
@@ -262,4 +264,83 @@ test('baza w pliku przetrwa restart serwera', async () => {
     assert.equal(b2.pracownicy().length, 3) // nie zasiewa drugi raz
     b2.zamknij()
   } finally { rmSync(katalog, { recursive: true, force: true }) }
+})
+
+// ---- poprawki po review PR #15 (Mateusz)
+
+const surowe = (sciezka) => new Promise((ok, zle) => {
+  request({ host: '127.0.0.1', port: serwer.address().port, path: sciezka }, (r) => { r.resume(); ok(r.statusCode) }).on('error', zle).end()
+})
+
+test('niepoprawny adres daje 400 i nie wywraca serwera', async () => {
+  assert.equal(await surowe('//'), 400)
+  assert.equal(await surowe('/api/zadania/%E0%A4%A'), 400)
+  assert.equal((await api('GET', '/api/zdrowie')).status, 200)
+})
+
+test('token i hasło idą tylko pod zaufany adres', () => {
+  assert.ok(zaufanyAdres('http://localhost:3001'))
+  for (const a of ['https://obcy.example', 'http://localhost.obcy.example', 'http://localhost@obcy.example', 'javascript:alert(1)', 'nie-adres']) assert.ok(!zaufanyAdres(a), a)
+})
+
+test('pusta baza bez hasła startowego nie zakłada kont, a z nim nie przyjmuje demo', () => {
+  assert.throws(() => new Baza(':memory:', { hasloStartowe: null }), /HASLO_STARTOWE/)
+  const b = new Baza(':memory:', { hasloStartowe: 'inne-haslo' })
+  assert.ok(sprawdz('inne-haslo', b.hasloOsoby('dawid')) && !sprawdz(HASLO_DEMO, b.hasloOsoby('dawid')))
+  b.zamknij()
+})
+
+async function zakonczony(token) {
+  const odp = await fetch(`${adres}/api/zdarzenia?token=${token}`)
+  return (async () => { for await (const k of odp.body) void k; return true })()
+}
+const zLimitem = (p) => Promise.race([p, new Promise((r) => setTimeout(r, 2000, false).unref())])
+
+test('zmiana hasła wylogowuje inne urządzenia, a wylogowanie zamyka strumień', async () => {
+  const tu = await zaloguj('mateusz.sobczak@atlas-software.pl')
+  const tam = await zaloguj('mateusz.sobczak@atlas-software.pl')
+  const koniecTam = zakonczony(tam)
+  const koniecTu = zakonczony(tu)
+  await new Promise((r) => setTimeout(r, 100))
+  assert.equal((await api('PUT', '/api/ja/haslo', { token: tu, dane: { stare: HASLO_DEMO, nowe: HASLO_DEMO } })).status, 200)
+  assert.equal((await api('GET', '/api/ja', { token: tam })).status, 401)
+  assert.equal((await api('GET', '/api/ja', { token: tu })).status, 200)
+  assert.equal(await zLimitem(koniecTam), true)
+  await api('POST', '/api/wyloguj', { token: tu })
+  assert.equal(await zLimitem(koniecTu), true)
+})
+
+test('limit nieudanych logowań na konto', async () => {
+  const dane = { email: 'limit@atlas-software.pl', haslo: 'zle' }
+  for (let i = 0; i < 10; i++) assert.equal((await api('POST', '/api/logowanie', { dane })).status, 401)
+  assert.equal((await api('POST', '/api/logowanie', { dane })).status, 429)
+  await zaloguj('kamil.styn@atlas-software.pl')
+})
+
+test('nie da się zakończyć cudzego spotkania przez zwołanie nowego', async () => {
+  const [dawid, kamil, mateusz] = await Promise.all(['dawid.wawer', 'kamil.styn', 'mateusz.sobczak'].map((k) => zaloguj(k + '@atlas-software.pl')))
+  const s = (await api('POST', '/api/spotkania', { token: dawid, dane: { temat: 'A', uczestnicy: ['kamil'] } })).json
+  assert.equal((await api('POST', '/api/spotkania', { token: mateusz, dane: { temat: 'B', uczestnicy: [] } })).status, 409)
+  assert.equal((await api('GET', '/api/spotkania', { token: mateusz })).json.trwajace.id, s.id)
+  const nowe = (await api('POST', '/api/spotkania', { token: kamil, dane: { temat: 'C' } })).json
+  assert.equal((await api('POST', `/api/spotkania/${nowe.id}/koniec`, { token: kamil })).status, 200)
+})
+
+test('zadania: numer usuniętego nie wraca, kontrola tytułu i daty, postęp po cofnięciu, złe typy dają 400', async () => {
+  const token = await zaloguj('dawid.wawer@atlas-software.pl')
+  const nowe = (d) => api('POST', '/api/zadania', { token, dane: { tytul: 'T', osoba: 'kamil', ...d } })
+  const a = (await nowe()).json
+  await api('DELETE', `/api/zadania/${a.klucz}`, { token })
+  const b = (await nowe()).json
+  assert.notEqual(b.klucz, a.klucz)
+  const zmien = (dane) => api('PATCH', `/api/zadania/${b.klucz}`, { token, dane })
+  assert.equal((await zmien({ tytul: 'x'.repeat(121) })).status, 400)
+  assert.equal((await zmien({ termin: '2026-02-31' })).status, 400)
+  assert.equal((await zmien({ status: 'zrobione' })).json.postep, 100)
+  assert.equal((await zmien({ status: 'w_trakcie' })).json.postep, 0)
+  assert.equal((await nowe({ osoba: { a: 1 } })).status, 400)
+  assert.equal((await nowe({ termin: ['2026-12-20'] })).status, 400)
+  assert.equal((await api('POST', '/api/spotkania', { token, dane: { uczestnicy: 5 } })).status, 400)
+  assert.equal((await api('POST', '/api/spotkania', { token, dane: { uczestnicy: [{ a: 1 }] } })).status, 400)
+  assert.equal((await api('POST', '/api/wiadomosci/przeczytane', { token, dane: { z: { a: 1 } } })).status, 400)
 })

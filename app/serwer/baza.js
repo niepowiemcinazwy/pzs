@@ -15,6 +15,22 @@ export const STANY_PULPITU = ['oczekuje', 'zaakceptowano', 'odrzucono', 'zakoncz
 const DOBA = 86400000
 const WAZNOSC_SESJI = 7 * DOBA
 
+/** Tytuł zadania po przycięciu; rzuca BladDanych, gdy jest pusty albo za długi. */
+function poprawnyTytul(tytul) {
+  const t = String(tytul ?? '').trim()
+  if (!t) throw new BladDanych('Zadanie musi mieć tytuł.')
+  if (t.length > 120) throw new BladDanych('Tytuł może mieć najwyżej 120 znaków.')
+  return t
+}
+
+/** Sprawdza format i to, czy taki dzień istnieje (2026-02-31 odpada). */
+function poprawnyTermin(termin) {
+  if (typeof termin !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(termin)) throw new BladDanych('Termin ma format RRRR-MM-DD.')
+  const d = new Date(termin + 'T00:00:00Z')
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== termin) throw new BladDanych('Nie ma takiej daty.')
+  return termin
+}
+
 const SCHEMAT = `
 CREATE TABLE IF NOT EXISTS pracownicy (
   id TEXT PRIMARY KEY,
@@ -88,11 +104,19 @@ CREATE TABLE IF NOT EXISTS spotkania (
   od INTEGER NOT NULL,
   koniec INTEGER
 );
+CREATE TABLE IF NOT EXISTS liczniki (
+  nazwa TEXT PRIMARY KEY,
+  wartosc INTEGER NOT NULL
+);
 `
 
 export class Baza {
-  /** sciezka: plik bazy albo ':memory:' (testy). */
-  constructor(sciezka = ':memory:', { teraz = () => Date.now() } = {}) {
+  /**
+   * sciezka: plik bazy albo ':memory:' (testy).
+   * hasloStartowe: hasło kont zakładanych w pustej bazie; null = nie zakładaj kont bez podanego hasła.
+   */
+  constructor(sciezka = ':memory:', { teraz = () => Date.now(), hasloStartowe = HASLO_DEMO } = {}) {
+    this.hasloStartowe = hasloStartowe
     if (sciezka !== ':memory:') mkdirSync(dirname(sciezka), { recursive: true })
     this.db = new DatabaseSync(sciezka)
     this.teraz = teraz
@@ -110,10 +134,11 @@ export class Baza {
 
   /** Dane startowe: trzy konta zespołu (hasło demo), ich zadania i kilka wiadomości. */
   zasiej() {
+    if (!this.hasloStartowe) throw new Error('Pusta baza: ustaw HASLO_STARTOWE (hasło pierwszych kont).')
     const t = this.teraz()
     this._transakcja(() => {
       const osoba = this.db.prepare('INSERT INTO pracownicy (id, imie, nazwisko, email, rola, dzial, haslo, ostatnio_widziany) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      for (const p of PRACOWNICY) osoba.run(p.id, p.imie, p.nazwisko, emailPracownika(p), p.rola, p.dzial, zahaszuj(HASLO_DEMO), t)
+      for (const p of PRACOWNICY) osoba.run(p.id, p.imie, p.nazwisko, emailPracownika(p), p.rola, p.dzial, zahaszuj(this.hasloStartowe), t)
       const zad = this.db.prepare('INSERT INTO zadania (klucz, numer, tytul, opis, osoba, zlecil, status, postep, priorytet, termin, utworzono, zmieniono) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       ZADANIA.forEach((z, i) => {
         const numer = Number(z.klucz.split('-')[1])
@@ -149,8 +174,13 @@ export class Baza {
     return this.db.prepare('SELECT haslo FROM pracownicy WHERE id = ?').get(id)?.haslo
   }
 
-  zmienHaslo(id, haslo) {
-    this.db.prepare('UPDATE pracownicy SET haslo = ? WHERE id = ?').run(zahaszuj(haslo), id)
+  /** Zmienia hasło i usuwa sesje osoby poza zostaw (skrót tokenu bieżącej sesji). */
+  zmienHaslo(id, haslo, zostaw = '') {
+    const skrot = zahaszuj(haslo)
+    this._transakcja(() => {
+      this.db.prepare('UPDATE pracownicy SET haslo = ? WHERE id = ?').run(skrot, id)
+      this.db.prepare('DELETE FROM sesje WHERE osoba = ? AND token <> ?').run(id, zostaw)
+    })
   }
 
   ustawStatus(id, status) {
@@ -190,16 +220,15 @@ export class Baza {
   }
 
   dodajZadanie({ osoba, zlecil, tytul, opis = '', priorytet = 'średni', termin }) {
-    tytul = String(tytul ?? '').trim()
-    if (!tytul) throw new BladDanych('Zadanie musi mieć tytuł.')
-    if (tytul.length > 120) throw new BladDanych('Tytuł może mieć najwyżej 120 znaków.')
+    tytul = poprawnyTytul(tytul)
     if (!this.pracownik(osoba)) throw new BladDanych(`Nie ma pracownika: ${osoba}`)
     if (!PRIORYTETY.includes(priorytet)) throw new BladDanych(`Nieznany priorytet: ${priorytet}`)
     const t = this.teraz()
-    termin = termin || new Date(t + 7 * DOBA).toISOString().slice(0, 10)
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(termin)) throw new BladDanych('Termin ma format RRRR-MM-DD.')
+    termin = poprawnyTermin(termin || new Date(t + 7 * DOBA).toISOString().slice(0, 10))
     return this._transakcja(() => {
-      const numer = (this.db.prepare('SELECT MAX(numer) AS n FROM zadania').get().n ?? 0) + 1
+      // licznik pamięta też numery usuniętych zadań, żeby nie dostało ich inne zadanie
+      const numer = this.db.prepare("SELECT MAX(COALESCE((SELECT MAX(numer) FROM zadania), 0), COALESCE((SELECT wartosc FROM liczniki WHERE nazwa = 'zadania'), 0)) AS n").get().n + 1
+      this.db.prepare("INSERT INTO liczniki (nazwa, wartosc) VALUES ('zadania', ?) ON CONFLICT (nazwa) DO UPDATE SET wartosc = excluded.wartosc").run(numer)
       const klucz = `SCRUM-${numer}`
       this.db.prepare('INSERT INTO zadania (klucz, numer, tytul, opis, osoba, zlecil, priorytet, termin, utworzono, zmieniono) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
         .run(klucz, numer, tytul, String(opis ?? '').trim(), osoba, zlecil, priorytet, termin, t, t)
@@ -207,7 +236,7 @@ export class Baza {
     })
   }
 
-  /** Zmienia wybrane pola zadania. Status "zrobione" ustawia postęp na 100. */
+  /** Zmienia wybrane pola zadania. Status "zrobione" ustawia postęp na 100, a cofnięcie z niego zeruje postęp. */
   zmienZadanie(klucz, zmiany) {
     const z = this.zadanie(klucz)
     if (!z) return null
@@ -216,6 +245,7 @@ export class Baza {
       if (!STATUSY_ZADAN.includes(zmiany.status)) throw new BladDanych(`Nieznany status: ${zmiany.status}`)
       nowe.status = zmiany.status
       if (nowe.status === 'zrobione') nowe.postep = 100
+      else if (z.status === 'zrobione') nowe.postep = 0
     }
     if ('postep' in zmiany) {
       const p = Number(zmiany.postep)
@@ -226,15 +256,9 @@ export class Baza {
       if (!PRIORYTETY.includes(zmiany.priorytet)) throw new BladDanych(`Nieznany priorytet: ${zmiany.priorytet}`)
       nowe.priorytet = zmiany.priorytet
     }
-    if ('tytul' in zmiany) {
-      nowe.tytul = String(zmiany.tytul ?? '').trim()
-      if (!nowe.tytul) throw new BladDanych('Zadanie musi mieć tytuł.')
-    }
+    if ('tytul' in zmiany) nowe.tytul = poprawnyTytul(zmiany.tytul)
     if ('opis' in zmiany) nowe.opis = String(zmiany.opis ?? '').trim()
-    if ('termin' in zmiany) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(zmiany.termin)) throw new BladDanych('Termin ma format RRRR-MM-DD.')
-      nowe.termin = zmiany.termin
-    }
+    if ('termin' in zmiany) nowe.termin = poprawnyTermin(zmiany.termin)
     if ('osoba' in zmiany) {
       if (!this.pracownik(zmiany.osoba)) throw new BladDanych(`Nie ma pracownika: ${zmiany.osoba}`)
       nowe.osoba = zmiany.osoba
@@ -246,7 +270,10 @@ export class Baza {
   }
 
   usunZadanie(klucz) {
-    return this.db.prepare('DELETE FROM zadania WHERE klucz = ?').run(klucz).changes > 0
+    return this._transakcja(() => {
+      this.db.prepare("INSERT INTO liczniki (nazwa, wartosc) SELECT 'zadania', MAX(numer) FROM zadania WHERE true ON CONFLICT (nazwa) DO UPDATE SET wartosc = MAX(wartosc, excluded.wartosc)").run()
+      return this.db.prepare('DELETE FROM zadania WHERE klucz = ?').run(klucz).changes > 0
+    })
   }
 
   komentarze(klucz) {
